@@ -1,38 +1,47 @@
-import { CREATURES, type CreatureId } from '../data/creatures';
-import type { Progress } from './game';
+import { CREATURES } from '../data/creatures';
+import { ENEMIES } from '../data/enemies';
+import { ITEMS } from '../data/items';
+import { SKILLS } from '../data/skills';
+import { FLOORS } from '../data/tower';
+import { PHASES, type RunState } from './run';
 
 export const SAVE_KEY = 'capsule-lab-rpg';
-export const SAVE_VERSION = 1;
+/** v1 = single lab room (dropped). v2 = tower run. */
+export const SAVE_VERSION = 2;
 
-interface SaveV1 extends Progress { v: 1 }
-
-const isCreature = (x: unknown): x is CreatureId => typeof x === 'string' && x in CREATURES;
-
-export function serialize(p: Progress): string {
-  const data: SaveV1 = { v: SAVE_VERSION, ...p };
-  return JSON.stringify(data);
+export function serialize(s: RunState): string {
+  return JSON.stringify({ v: SAVE_VERSION, run: s });
 }
 
-/** Parses a save string; returns null for missing, corrupt or unknown-version data. */
-export function parse(raw: string | null): Progress | null {
+const isInt = (x: unknown): x is number => Number.isInteger(x);
+
+/** Parses a save string; returns null for missing, corrupt, old-version or inconsistent data. */
+export function parse(raw: string | null): RunState | null {
   if (!raw) return null;
   try {
     const d = JSON.parse(raw);
-    if (d?.v !== 1) return null;
-    return {
-      starter: isCreature(d.starter) ? d.starter : null,
-      rivalStarter: isCreature(d.rivalStarter) ? d.rivalStarter : null,
-      wins: Number.isFinite(d.wins) ? d.wins : 0,
-      losses: Number.isFinite(d.losses) ? d.losses : 0,
-    };
+    if (d?.v !== SAVE_VERSION) return null;
+    const r = d.run as RunState;
+    if (!PHASES.includes(r.phase) || !isInt(r.floor) || r.floor < 0 || r.floor >= FLOORS.length) return null;
+    if (!isInt(r.chips) || !isInt(r.rng) || !isInt(r.tick)) return null;
+    if (r.partner) {
+      const p = r.partner;
+      if (!(p.id in CREATURES) || !p.skills.every((k) => k in SKILLS)) return null;
+      if (![p.hp, p.maxHp, p.mp, p.maxMp, p.atk, p.def].every(isInt)) return null;
+    } else if (r.phase !== 'pick') return null;
+    if (!Object.keys(r.bag ?? {}).every((k) => k in ITEMS) || !(r.gear ?? []).every((k) => k in ITEMS)) return null;
+    if (r.phase === 'battle' && !(r.battle && r.battle.enemy in ENEMIES)) return null;
+    if (r.phase === 'reward' && !r.reward) return null;
+    if (r.phase === 'shop' && !r.shop) return null;
+    return r;
   } catch {
     return null;
   }
 }
 
-export function load(): Progress | null {
+export function load(): RunState | null {
   try { return parse(localStorage.getItem(SAVE_KEY)); } catch { return null; }
 }
-export function store(p: Progress): void {
-  try { localStorage.setItem(SAVE_KEY, serialize(p)); } catch { /* private mode */ }
+export function store(s: RunState): void {
+  try { localStorage.setItem(SAVE_KEY, serialize(s)); } catch { /* private mode */ }
 }

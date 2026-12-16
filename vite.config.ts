@@ -10,7 +10,7 @@ export default defineConfig(({ command }) => ({
       manifest: {
         name: 'Capsule Lab',
         short_name: 'Capsule Lab',
-        description: 'Pick your first creature and battle your rival.',
+        description: 'Climb a 5-floor tower with your partner creature.',
         theme_color: '#1d2433',
         background_color: '#1d2433',
         display: 'standalone',

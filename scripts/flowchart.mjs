@@ -27,37 +27,40 @@ export const FLOWS = {
     ],
   },
   game: {
-    title: 'How the game plays',
-    legend: [['gray', 'Lab room'], ['amber', 'Your choice'], ['teal', 'Battle']],
-    loop: 'Back to lab',
+    title: 'How a tower climb plays',
+    legend: [['gray', 'Floor'], ['amber', 'Your choice'], ['teal', 'Battle'], ['coral', 'Run over']],
+    loop: 'Climb again. Between floors: tower map, tap Climb',
     nodes: [
-      ['gray', 'Enter the lab', 'Tap floor to walk'],
-      ['gray', 'Tap a capsule', 'Walk over, read about it'],
-      ['amber', 'Choose this one?', 'No puts it back'],
-      ['gray', 'Partner chosen', 'Rook takes the counter'],
-      ['amber', 'Tap Rook to battle', 'Yes starts the fight'],
-      ['teal', 'Battle', 'Pick a move each turn'],
-      ['teal', 'Win, lose or run', 'Record saved'],
+      ['gray', 'F1 · Capsule Lab', 'Tap a capsule, choose a partner'],
+      ['teal', 'F2 · Battle', 'Practice Dummy, breaks in one hit', ['coral', 'Partner worn out', 'Defeat, run ends']],
+      ['amber', 'Treasure', 'Learn a skill or take chips'],
+      ['amber', 'F3 · Vending machine', 'Buy items, gear or a skill'],
+      ['amber', 'F4 · Rest pod', 'Restore HP and MP'],
+      ['teal', 'F5 · Final battle', 'Heavy Dummy, one hit', ['coral', 'Partner worn out', 'Defeat, run ends']],
+      ['gray', 'Top of the tower', 'Victory, see your run summary'],
     ],
   },
 };
 
-const X = 60, W = 260, H = 56, GAP = 28, TOP = 64, CX = X + W / 2;
+const H = 56, GAP = 28, TOP = 64, SIDE_W = 150;
 
 /** themed=true uses the chat widget's color classes; false hardcodes light colors for GitHub. */
 export function renderFlow(flow, themed) {
   const n = flow.nodes.length;
+  const hasSide = flow.nodes.some((x) => x[3]);
+  const VW = hasSide ? 480 : 380, X = hasSide ? 20 : 60, W = hasSide ? 240 : 260, CX = X + W / 2;
+  const SX = X + W + 36;
   const bottom = TOP + n * H + (n - 1) * GAP;
   const height = bottom + 56;
   const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const out = [];
   const txt = (cls, color) => (themed ? `class="${cls}"` : `font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="${cls === 'ts' ? 12 : 14}" font-weight="${cls === 'th' ? 500 : 400}" fill="${color}"`);
   const line = themed ? 'class="arr" fill="none"' : 'stroke="#878787" stroke-width="1.5" fill="none"';
-  out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${themed ? '100%' : 380}" viewBox="0 0 380 ${height}" role="img">`);
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${themed ? '100%' : VW}" viewBox="0 0 ${VW} ${height}" role="img">`);
   out.push(`<title>${esc(flow.title)}</title><desc>${esc(flow.nodes.map((x) => x[1]).join(', then '))}</desc>`);
   out.push('<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>');
-  if (!themed) out.push(`<rect width="380" height="${height}" fill="#ffffff"/>`);
-  out.push(`<text x="190" y="22" text-anchor="middle" dominant-baseline="central" ${txt('th', '#2C2C2C')}>${esc(flow.title)}</text>`);
+  if (!themed) out.push(`<rect width="${VW}" height="${height}" fill="#ffffff"/>`);
+  out.push(`<text x="${VW / 2}" y="22" text-anchor="middle" dominant-baseline="central" ${txt('th', '#2C2C2C')}>${esc(flow.title)}</text>`);
   // legend
   let lx = 40;
   for (const [ramp, label] of flow.legend) {
@@ -76,12 +79,22 @@ export function renderFlow(flow, themed) {
     }
     out.push(`<text x="${CX}" y="${y + 19}" text-anchor="middle" dominant-baseline="central" ${txt('th', tc)}>${esc(title)}</text>`);
     out.push(`<text x="${CX}" y="${y + 39}" text-anchor="middle" dominant-baseline="central" ${txt('ts', sc)}>${esc(sub)}</text></g>`);
+    const side = flow.nodes[i][3];
+    if (side) {
+      const [sr, st, ss] = side;
+      const [sf, sk, stc, ssc] = RAMPS[sr];
+      out.push(themed ? `<g class="node c-${sr}"><rect x="${SX}" y="${y + 4}" width="${SIDE_W}" height="${H - 8}" rx="8" stroke-width="0.5"/>` : `<g><rect x="${SX}" y="${y + 4}" width="${SIDE_W}" height="${H - 8}" rx="8" fill="${sf}" stroke="${sk}" stroke-width="0.5"/>`);
+      out.push(`<text x="${SX + SIDE_W / 2}" y="${y + 20}" text-anchor="middle" dominant-baseline="central" ${txt('th', stc)}>${esc(st)}</text>`);
+      out.push(`<text x="${SX + SIDE_W / 2}" y="${y + 38}" text-anchor="middle" dominant-baseline="central" ${txt('ts', ssc)}>${esc(ss)}</text></g>`);
+      out.push(`<line x1="${X + W + 2}" y1="${y + H / 2}" x2="${SX - 4}" y2="${y + H / 2}" ${line} marker-end="url(#arrow)"/>`);
+      out.push(`<text x="${X + W + 18}" y="${y + H / 2 - 9}" text-anchor="middle" dominant-baseline="central" ${txt('ts', '#5E5E5E')}>lose</text>`);
+    }
     if (i < n - 1) out.push(`<line x1="${CX}" y1="${y + H + 2}" x2="${CX}" y2="${y + H + GAP - 4}" ${line} marker-end="url(#arrow)"/>`);
   });
   // loop back from last box to first box along the right gutter
-  const yLast = TOP + (n - 1) * (H + GAP) + H / 2, yFirst = TOP + H / 2, gx = X + W + 30;
+  const yLast = TOP + (n - 1) * (H + GAP) + H / 2, yFirst = TOP + H / 2, gx = hasSide ? SX + SIDE_W + 20 : X + W + 30;
   out.push(`<path d="M ${X + W} ${yLast} L ${gx} ${yLast} L ${gx} ${yFirst} L ${X + W + 6} ${yFirst}" ${line} marker-end="url(#arrow)"/>`);
-  out.push(`<text x="190" y="${bottom + 26}" text-anchor="middle" dominant-baseline="central" ${txt('ts', '#5E5E5E')}>↻ ${esc(flow.loop)}</text>`);
+  out.push(`<text x="${VW / 2}" y="${bottom + 26}" text-anchor="middle" dominant-baseline="central" ${txt('ts', '#5E5E5E')}>↻ ${esc(flow.loop)}</text>`);
   out.push('</svg>');
   return out.join('\n');
 }

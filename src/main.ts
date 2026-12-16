@@ -1,119 +1,199 @@
 import './style.css';
 import { registerSW } from 'virtual:pwa-register';
-import { CREATURES, MOVES } from './data/creatures';
-import { ROOM } from './data/room';
+import { CREATURES, CREATURE_IDS, ELEMENT_LABEL, type CreatureId } from './data/creatures';
+import { ITEMS, type ItemId } from './data/items';
+import { SKILLS, type SkillId } from './data/skills';
+import { skillLabel } from './logic/battle';
 import {
-  TICK_HZ, advanceDialog, awaitingChoice, choose, createGame, endBattle, progressOf, resetProgress, tapTile, update,
-} from './logic/game';
-import { playerTurn, runAway } from './logic/battle';
+  TICK_HZ, buy, canBuy, canLearn, canUseSkill, climb, endBattle, floorTitle, itemCount, leaveRest, leaveShop, newRun,
+  pickPartner, rest, slotLabel, takeChips, takeSkill, toggleBag, update, useItem, useSkill, type RunState,
+} from './logic/run';
 import { load, store } from './logic/save';
-import { drawBattle, drawRoom } from './ui/draw';
+import { CAPSULE_SPOTS, SHOP_SLOTS, VIEW_H, VIEW_W, drawBattle, drawEnd, drawMap, drawPick, drawRest, drawReward, drawShop } from './ui/draw';
 
 registerSW({ immediate: true });
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
 const panel = document.getElementById('panel')!;
-const state = createGame(load() ?? undefined);
+const seed = () => (Date.now() * 2654435761) | 0;
+let state: RunState = load() ?? newRun(seed());
 
-let tile = 40;
+// UI-only selection state (not saved)
+let pickSel: CreatureId | null = null;
+let shopSel: number | null = null;
+
+let scale = 1;
 function resize() {
   const vw = window.innerWidth, vh = window.innerHeight;
-  tile = Math.floor(Math.min((vw - 16) / ROOM.cols, (vh * 0.66) / ROOM.rows));
+  scale = Math.min((vw - 16) / VIEW_W, (vh * 0.56) / VIEW_H);
   const dpr = window.devicePixelRatio || 1;
-  canvas.style.width = `${tile * ROOM.cols}px`;
-  canvas.style.height = `${tile * ROOM.rows}px`;
-  canvas.width = Math.round(tile * ROOM.cols * dpr);
-  canvas.height = Math.round(tile * ROOM.rows * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  canvas.style.width = `${Math.round(VIEW_W * scale)}px`;
+  canvas.style.height = `${Math.round(VIEW_H * scale)}px`;
+  canvas.width = Math.round(VIEW_W * scale * dpr);
+  canvas.height = Math.round(VIEW_H * scale * dpr);
+  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
 }
 window.addEventListener('resize', resize);
 resize();
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  if (state.battle) return;
-  if (state.dialog) { advanceDialog(state); return; }
   const r = canvas.getBoundingClientRect();
-  tapTile(state, Math.floor((e.clientX - r.left) / tile), Math.floor((e.clientY - r.top) / tile));
+  const x = (e.clientX - r.left) / scale, y = (e.clientY - r.top) / scale;
+  if (state.phase === 'pick') {
+    const hit = CAPSULE_SPOTS.find((p) => Math.abs(p.x - x) < 34 && Math.abs(p.y - y) < 44);
+    if (hit) pickSel = hit.id;
+  } else if (state.phase === 'shop') {
+    const i = SHOP_SLOTS.findIndex((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+    if (i >= 0) shopSel = i;
+  }
 });
 
 // ---- panel (DOM) ----
-type Btn = { label: string; cls?: string; act: () => void };
+type Btn = { label: string; cls?: string; off?: boolean; act: () => void };
 let panelKey = '';
-function setPanel(key: string, html: string, buttons: Btn[] = [], onBoxTap?: () => void) {
+function setPanel(html: string, rows: Btn[][]) {
+  const s = state, p = s.partner;
+  const hud = p
+    ? `<div class="hud"><span>❤ ${p.hp}/${p.maxHp}</span><span>✦ ${p.mp}/${p.maxMp} MP</span><span>◆ ${s.chips}</span>${s.phase === 'victory' || s.phase === 'defeat' ? '' : '<button class="small" data-reset>Give up</button>'}</div>`
+    : `<div class="hud"><span>${floorTitle(s.floor)}</span></div>`;
+  const key = hud + html + JSON.stringify(rows.map((r) => r.map((b) => [b.label, b.cls, b.off])));
   if (key === panelKey) return;
   panelKey = key;
-  panel.innerHTML = html;
-  const box = panel.querySelector('.box');
-  if (box && onBoxTap) box.addEventListener('pointerdown', (e) => { e.preventDefault(); onBoxTap(); });
-  if (buttons.length) {
+  panel.innerHTML = hud + html;
+  for (const r of rows) {
     const row = document.createElement('div');
     row.className = 'row';
-    for (const b of buttons) {
+    for (const b of r) {
       const el = document.createElement('button');
       el.textContent = b.label;
       if (b.cls) el.className = b.cls;
-      el.addEventListener('pointerdown', (e) => { e.preventDefault(); b.act(); });
+      el.disabled = !!b.off;
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!b.off) b.act(); });
       row.appendChild(el);
     }
     panel.appendChild(row);
   }
   panel.querySelector('[data-reset]')?.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    if (confirm('Start over and pick a new partner?')) resetProgress(state);
+    if (confirm('Give up this climb and start over from the ground floor?')) restart();
   });
 }
 
+function restart() {
+  state = newRun(seed());
+  pickSel = null;
+  shopSel = null;
+}
+
 const esc = (s: string) => s.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]!);
+const box = (inner: string) => `<div class="box">${inner}</div>`;
+const skillCls = (id: SkillId) => SKILLS[id].element ?? (SKILLS[id].kind === 'heal' ? 'heal' : '');
 
 function syncPanel() {
   const s = state;
-  if (s.battle) {
-    const b = s.battle;
-    const log = `<div class="box">${b.log.map(esc).join('<br>')}</div>`;
-    if (b.over) {
-      setPanel(`b-over-${b.turn}-${b.over}`, log, [{ label: 'Continue', act: () => endBattle(s) }]);
-    } else {
-      const moves = CREATURES[b.player.id].moves.map((m): Btn => ({
-        label: MOVES[m].name, cls: MOVES[m].element ?? '', act: () => playerTurn(b, m),
-      }));
-      setPanel(`b-${b.turn}`, log, [...moves, { label: 'Run', cls: 'no', act: () => runAway(b) }]);
+  switch (s.phase) {
+    case 'pick': {
+      const info = pickSel
+        ? (() => {
+          const c = CREATURES[pickSel];
+          return `<b>${c.name}</b> · ${ELEMENT_LABEL[c.element]}<br>${esc(c.blurb)}<div class="stats">HP ${c.hp} · MP ${c.mp} · ATK ${c.atk} · DEF ${c.def}<br>Skills: ${c.skills.map((k) => SKILLS[k].name).join(', ')}</div>`;
+        })()
+        : esc(s.msg);
+      const rows: Btn[][] = [CREATURE_IDS.map((id) => ({ label: CREATURES[id].name, cls: `slot ${CREATURES[id].element}${id === pickSel ? ' sel' : ''}`, act: () => { pickSel = id; } }))];
+      if (pickSel) { const id = pickSel; rows.push([{ label: `Choose ${CREATURES[id].name}`, cls: 'yes', act: () => { pickPartner(s, id); pickSel = null; } }]); }
+      setPanel(box(info), rows);
+      return;
     }
-    return;
-  }
-  const d = s.dialog;
-  if (d) {
-    const line = esc(d.lines[d.index]);
-    if (awaitingChoice(d)) {
-      setPanel(`d-${line}-c`, `<div class="box">${line}</div>`,
-        [{ label: 'Yes', cls: 'yes', act: () => choose(s, true) }, { label: 'No', cls: 'no', act: () => choose(s, false) }]);
-    } else {
-      setPanel(`d-${line}`, `<div class="box">${line}<span class="more">tap ▼</span></div>`, [], () => advanceDialog(s));
+    case 'map': {
+      const nxt = s.floor + 1;
+      setPanel(box(`${esc(s.msg)}<div class="stats">Next: ${floorTitle(nxt)}</div>`),
+        [[{ label: `Climb to floor ${nxt + 1} ▲`, cls: 'yes', act: () => { climb(s); shopSel = null; } }]]);
+      return;
     }
-    return;
+    case 'battle': {
+      const b = s.battle!, p = s.partner!;
+      const log = box(b.log.map(esc).join('<br>'));
+      if (b.over) { setPanel(log, [[{ label: 'Continue', cls: 'yes', act: () => endBattle(s) }]]); return; }
+      if (b.bagOpen) {
+        const items = (Object.keys(s.bag) as ItemId[]).filter((id) => itemCount(s, id) > 0);
+        const rows: Btn[][] = [items.map((id) => ({ label: `${ITEMS[id].name} ×${itemCount(s, id)}`, act: () => useItem(s, id) }))];
+        if (!items.length) rows[0] = [{ label: 'Bag is empty', off: true, act: () => {} }];
+        rows.push([{ label: 'Back', cls: 'no', act: () => toggleBag(s) }]);
+        setPanel(log, rows);
+        return;
+      }
+      const skills = p.skills.map((id): Btn => ({ label: skillLabel(id), cls: skillCls(id), off: !canUseSkill(s, id), act: () => useSkill(s, id) }));
+      setPanel(log, [skills, [{ label: 'Bag', cls: 'no', act: () => toggleBag(s) }]]);
+      return;
+    }
+    case 'reward': {
+      const r = s.reward!;
+      const list = r.offers.map((id) => `<b>${SKILLS[id].name}</b> (${SKILLS[id].mp} MP): ${esc(SKILLS[id].desc)}`).join('<br>');
+      const rows: Btn[][] = [r.offers.map((id) => ({ label: `Learn ${SKILLS[id].name}`, cls: skillCls(id), off: !canLearn(s, id), act: () => takeSkill(s, id) }))];
+      rows.push([{ label: `Take ◆ ${r.skipChips} instead`, cls: 'no', act: () => takeChips(s) }]);
+      setPanel(box(`${esc(s.msg)}<div class="stats">${list}</div>`), rows);
+      return;
+    }
+    case 'shop': {
+      const shop = s.shop!;
+      const sel = shopSel !== null ? shop[shopSel] : null;
+      let info = esc(s.msg);
+      if (sel) {
+        const desc = sel.kind === 'item' ? ITEMS[sel.id as ItemId].desc : `Skill disc. ${SKILLS[sel.id as SkillId].desc} Costs ${SKILLS[sel.id as SkillId].mp} MP.`;
+        info = `<b>${slotLabel(sel)}</b> · ◆ ${sel.price}<br>${esc(desc)}${sel.sold ? '<div class="stats">Sold out.</div>' : ''}`;
+      }
+      const bag = (Object.keys(s.bag) as ItemId[]).map((id) => `${ITEMS[id].name} ×${itemCount(s, id)}`).join(', ');
+      if (bag) info += `<div class="stats">Bag: ${bag}</div>`;
+      const slots = shop.map((sl, i): Btn => ({ label: sl.sold ? 'Sold' : slotLabel(sl), cls: `slot${i === shopSel ? ' sel' : ''}`, act: () => { shopSel = i; } }));
+      const i = shopSel;
+      setPanel(box(info), [slots, [
+        { label: sel ? `Buy ◆ ${sel.price}` : 'Pick a slot', cls: 'yes', off: i === null || !canBuy(s, i), act: () => { if (i !== null) buy(s, i); } },
+        { label: 'Leave', cls: 'no', act: () => { leaveShop(s); shopSel = null; } },
+      ]]);
+      return;
+    }
+    case 'rest':
+      setPanel(box(esc(s.msg)), [[
+        ...(s.rested ? [] : [{ label: 'Rest in the pod', cls: 'yes', act: () => rest(s) }]),
+        { label: s.rested ? 'Onward' : 'Skip', cls: s.rested ? 'yes' : 'no', act: () => leaveRest(s) },
+      ]]);
+      return;
+    case 'victory':
+    case 'defeat': {
+      const p = s.partner;
+      const sum = p ? `<div class="stats">${CREATURES[p.id].name} · Skills: ${p.skills.map((k) => SKILLS[k].name).join(', ')}<br>Chips left: ◆ ${s.chips}${s.gear.length ? ` · Gear: ${s.gear.map((g) => ITEMS[g].name).join(', ')}` : ''}</div>` : '';
+      setPanel(box(esc(s.msg) + sum), [[{ label: 'Climb again', cls: 'yes', act: restart }]]);
+      return;
+    }
   }
-  const hint = s.starter
-    ? `Your partner is <b>${CREATURES[s.starter].name}</b>. Tap Rook to battle.`
-    : 'Tap the floor to walk. Tap a capsule on the table to look inside.';
-  const record = s.starter ? `Record: ${s.wins}W / ${s.losses}L` : 'Capsule Lab';
-  setPanel(`idle-${s.starter}-${s.wins}-${s.losses}`,
-    `<div class="hint">${hint}</div><div class="status"><span>${record}</span>${s.starter ? '<button class="small" data-reset>Start over</button>' : ''}</div>`);
+}
+
+function draw() {
+  const s = state;
+  switch (s.phase) {
+    case 'pick': drawPick(ctx, s, pickSel); break;
+    case 'map': drawMap(ctx, s); break;
+    case 'battle': drawBattle(ctx, s); break;
+    case 'shop': drawShop(ctx, s, shopSel); break;
+    case 'rest': drawRest(ctx, s); break;
+    case 'reward': drawReward(ctx, s); break;
+    default: drawEnd(ctx, s);
+  }
 }
 
 // ---- fixed-timestep loop ----
 const STEP_MS = 1000 / TICK_HZ;
-let acc = 0, last = performance.now(), savedKey = JSON.stringify(progressOf(state));
+let acc = 0, last = performance.now(), savedKey = '';
 function frame(now: number) {
   acc += Math.min(250, now - last);
   last = now;
   while (acc >= STEP_MS) { update(state); acc -= STEP_MS; }
-  const w = tile * ROOM.cols, h = tile * ROOM.rows;
-  if (state.battle) drawBattle(ctx, state.battle, w, h, state.tick);
-  else drawRoom(ctx, state, tile);
+  draw();
   syncPanel();
-  const key = JSON.stringify(progressOf(state));
-  if (key !== savedKey) { savedKey = key; store(progressOf(state)); }
+  const key = JSON.stringify({ ...state, tick: 0 });
+  if (key !== savedKey) { savedKey = key; store(state); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

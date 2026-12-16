@@ -8,7 +8,7 @@ html, body { margin: 0; height: 100%; background: #1d2433; color: #f3efe6;
 #view { display: block; border-radius: 10px; box-shadow: 0 6px 24px #0006; }
 #panel { flex: 1 1 auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; min-height: 0; }
 .box { background: #f7f3ea; color: #24283a; border: 3px solid #3a4560; border-radius: 12px;
-  padding: 12px 14px; font-size: 17px; line-height: 1.4; min-height: 84px; position: relative; }
+  padding: 12px 14px; font-size: 16px; line-height: 1.35; min-height: 72px; position: relative; }
 .box .more { position: absolute; right: 12px; bottom: 6px; font-size: 13px; color: #6a7290; animation: bob 0.9s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(3px); } }
 .hint { color: #b9c2d8; font-size: 15px; line-height: 1.4; }
@@ -20,3 +20,11 @@ button:active { transform: scale(0.97); filter: brightness(1.15); }
 button.yes { background: #2f8f6a; } button.no { background: #6b6f80; }
 button.leaf { background: #3f9a52; } button.ember { background: #d0662b; } button.tide { background: #2f78c4; }
 button.small { flex: 0 0 auto; min-height: 34px; font-size: 13px; padding: 6px 12px; background: #39425a; }
+.hud { display: flex; gap: 12px; align-items: center; font-size: 14px; color: #c8d0e2; font-variant-numeric: tabular-nums; }
+.hud span { white-space: nowrap; }
+.hud .small { margin-left: auto; }
+.box .stats { margin-top: 6px; font-size: 14px; color: #5d6b85; }
+button.slot { flex: 1 1 22%; min-height: 46px; font-size: 14px; padding: 6px; }
+button.sel { outline: 3px solid #ffd34d; }
+button.heal { background: #b5487a; }
+button:disabled { opacity: 0.4; }
