@@ -6,6 +6,14 @@ One lab room: pick a starter from 3 capsules on the table, then battle your riva
 **Play:** https://tofuic.github.io/capsule-lab-rpg/
 (On iPhone: Share → Add to Home Screen for fullscreen.)
 
+## Flowcharts
+Generated from `scripts/flowchart.mjs` (`npm run flowchart`). Update them whenever the workflow or game flow changes.
+
+<p>
+<img src="docs/flowchart-dev.svg" alt="How a change gets to your iPhone" width="380">
+<img src="docs/flowchart-game.svg" alt="How the game plays" width="380">
+</p>
+
 ## Controls
 - Tap floor to walk, tap a capsule to inspect/choose, tap Rook to battle.
 - Tap the text box to advance dialog.
