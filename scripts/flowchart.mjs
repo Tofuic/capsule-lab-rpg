@@ -52,7 +52,7 @@ export function renderFlow(flow, themed) {
   const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const out = [];
   const txt = (cls, color) => (themed ? `class="${cls}"` : `font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="${cls === 'ts' ? 12 : 14}" font-weight="${cls === 'th' ? 500 : 400}" fill="${color}"`);
-  const line = themed ? 'class="arr"' : 'stroke="#878787" stroke-width="1.5" fill="none"';
+  const line = themed ? 'class="arr" fill="none"' : 'stroke="#878787" stroke-width="1.5" fill="none"';
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${themed ? '100%' : 380}" viewBox="0 0 380 ${height}" role="img">`);
   out.push(`<title>${esc(flow.title)}</title><desc>${esc(flow.nodes.map((x) => x[1]).join(', then '))}</desc>`);
   out.push('<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>');
