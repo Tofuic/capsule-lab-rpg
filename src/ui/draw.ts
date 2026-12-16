@@ -102,8 +102,12 @@ export function drawRoom(c: Ctx, s: GameState, t: number) {
   });
   // draw people in y order
   const pp = playerDrawPos(s.player);
+  const rv = ROOM.rival, me = s.player;
+  const rivalFacing: Dir = me.x === rv.x && me.y === rv.y + 1 ? 'down'
+    : me.x === rv.x + 1 && me.y === rv.y ? 'right'
+    : me.x === rv.x && me.y === rv.y - 1 ? 'up' : 'left';
   const people = [
-    { y: ROOM.rival.y, draw: () => drawPerson(c, (ROOM.rival.x + 0.5) * t, (ROOM.rival.y + 0.45) * t, t, 'left', '#7a4fb5', '#e07b3a', true, 0) },
+    { y: ROOM.rival.y, draw: () => drawPerson(c, (ROOM.rival.x + 0.5) * t, (ROOM.rival.y + 0.45) * t, t, rivalFacing, '#7a4fb5', '#e07b3a', true, 0) },
     { y: pp.y, draw: () => drawPerson(c, (pp.x + 0.5) * t, (pp.y + 0.45) * t, t, s.player.facing, '#2f8f9d', '#5a3a2a', false, s.player.moving ? s.player.t : 0) },
   ].sort((a, b) => a.y - b.y);
   people.forEach((p) => p.draw());
