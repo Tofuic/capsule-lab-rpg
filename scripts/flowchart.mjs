@@ -33,12 +33,25 @@ export const FLOWS = {
     loop: 'Climb again. Between floors: tower map, tap Climb',
     nodes: [
       ['gray', 'F1 · Capsule Lab', 'Tap a capsule, choose a partner'],
-      ['teal', 'F2 · Battle', 'Practice Dummy, breaks in one hit', ['coral', 'Partner worn out', 'Defeat, run ends']],
+      ['teal', 'F2 · Battle', 'Mite, Moth or Slug (random)', ['coral', 'Partner worn out', 'Defeat, run ends']],
       ['amber', 'Treasure', 'Learn a skill or take chips'],
       ['amber', 'F3 · Vending machine', 'Buy items, gear or a skill'],
       ['amber', 'F4 · Rest pod', 'Restore HP and MP'],
-      ['teal', 'F5 · Final battle', 'Heavy Dummy, one hit', ['coral', 'Partner worn out', 'Defeat, run ends']],
+      ['teal', 'F5 · Final battle', 'Capsule Golem boss', ['coral', 'Partner worn out', 'Defeat, run ends']],
       ['gray', 'Top of the tower', 'Victory, see your run summary'],
+    ],
+  },
+  battle: {
+    title: 'One battle turn',
+    legend: [['gray', 'Shown'], ['amber', 'Your choice'], ['teal', 'Resolves'], ['coral', 'Battle over']],
+    loop: 'Next turn until one side hits 0 HP',
+    nodes: [
+      ['gray', 'Foe shows its next move', 'Intent bubble, e.g. Mega Slam'],
+      ['amber', 'Pick an action', 'Skill (MP), Bag item, or Guard'],
+      ['teal', 'Your action resolves', 'Damage, heal or buff', ['coral', 'Foe at 0 HP', 'Win: chips, reward', 'win']],
+      ['teal', 'Boss rage check', 'Below 50% HP: ATK up'],
+      ['teal', 'Foe does its move', 'Guard halves the hit', ['coral', 'Partner at 0 HP', 'Defeat, run ends']],
+      ['gray', 'End of turn', '+1 MP, buffs tick down'],
     ],
   },
 };
@@ -82,13 +95,13 @@ export function renderFlow(flow, themed) {
     out.push(`<text x="${CX}" y="${y + 39}" text-anchor="middle" dominant-baseline="central" ${txt('ts', sc)}>${esc(sub)}</text></g>`);
     const side = flow.nodes[i][3];
     if (side) {
-      const [sr, st, ss] = side;
+      const [sr, st, ss, edge = 'lose'] = side;
       const [sf, sk, stc, ssc] = RAMPS[sr];
       out.push(themed ? `<g class="node c-${sr}"><rect x="${SX}" y="${y + 4}" width="${SIDE_W}" height="${H - 8}" rx="8" stroke-width="0.5"/>` : `<g><rect x="${SX}" y="${y + 4}" width="${SIDE_W}" height="${H - 8}" rx="8" fill="${sf}" stroke="${sk}" stroke-width="0.5"/>`);
       out.push(`<text x="${SX + SIDE_W / 2}" y="${y + 20}" text-anchor="middle" dominant-baseline="central" ${txt('th', stc)}>${esc(st)}</text>`);
       out.push(`<text x="${SX + SIDE_W / 2}" y="${y + 38}" text-anchor="middle" dominant-baseline="central" ${txt('ts', ssc)}>${esc(ss)}</text></g>`);
       out.push(`<line x1="${X + W + 2}" y1="${y + H / 2}" x2="${SX - 4}" y2="${y + H / 2}" ${line} marker-end="url(#arrow)"/>`);
-      out.push(`<text x="${X + W + 18}" y="${y + H / 2 - 9}" text-anchor="middle" dominant-baseline="central" ${txt('ts', '#5E5E5E')}>lose</text>`);
+      out.push(`<text x="${X + W + 18}" y="${y + H / 2 - 9}" text-anchor="middle" dominant-baseline="central" ${txt('ts', '#5E5E5E')}>${esc(edge)}</text>`);
     }
     if (i < n - 1) out.push(`<line x1="${CX}" y1="${y + H + 2}" x2="${CX}" y2="${y + H + GAP - 4}" ${line} marker-end="url(#arrow)"/>`);
   });

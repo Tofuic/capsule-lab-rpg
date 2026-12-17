@@ -17,7 +17,7 @@
 <line x1="140" y1="122" x2="140" y2="144" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
 <g><rect x="20" y="148" width="240" height="56" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
 <text x="140" y="167" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#085041">F2 · Battle</text>
-<text x="140" y="187" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#0F6E56">Practice Dummy, breaks in one hit</text></g>
+<text x="140" y="187" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#0F6E56">Mite, Moth or Slug (random)</text></g>
 <g><rect x="296" y="152" width="150" height="48" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="0.5"/>
 <text x="371" y="168" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#712B13">Partner worn out</text>
 <text x="371" y="186" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#993C1D">Defeat, run ends</text></g>
@@ -38,7 +38,7 @@
 <line x1="140" y1="458" x2="140" y2="480" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
 <g><rect x="20" y="484" width="240" height="56" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
 <text x="140" y="503" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#085041">F5 · Final battle</text>
-<text x="140" y="523" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#0F6E56">Heavy Dummy, one hit</text></g>
+<text x="140" y="523" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#0F6E56">Capsule Golem boss</text></g>
 <g><rect x="296" y="488" width="150" height="48" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="0.5"/>
 <text x="371" y="504" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#712B13">Partner worn out</text>
 <text x="371" y="522" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#993C1D">Defeat, run ends</text></g>

@@ -22,7 +22,9 @@ export const SPRITES = {
   mossling: { file: 'mossling.png', scale: 180, rows: [['front', -25, {}], ['back', 215, {}], ['asleep', -25, { asleep: true }]] },
   emberpup: { file: 'emberpup.png', scale: 180, rows: [['front', -25, {}], ['back', 215, {}], ['asleep', -25, { asleep: true }]] },
   driplet: { file: 'driplet.png', scale: 180, rows: [['front', -25, {}], ['back', 215, {}], ['asleep', -25, { asleep: true }]] },
-  dummy: { file: 'dummy.png', scale: 140, rows: [['idle', -30, {}], ['broken', -30, { broken: true }]] },
-  bigDummy: { file: 'big-dummy.png', scale: 140, rows: [['idle', -30, { color: '#9c7a4b' }], ['broken', -30, { broken: true, color: '#9c7a4b' }]] },
+  thistleMite: { file: 'thistle-mite.png', scale: 170, rows: [['idle', -30, {}], ['broken', -30, { down: true }]] },
+  cinderMoth: { file: 'cinder-moth.png', scale: 170, rows: [['idle', -30, {}], ['broken', -30, { down: true }]] },
+  puddleSlug: { file: 'puddle-slug.png', scale: 170, rows: [['idle', -30, {}], ['broken', -30, { down: true }]] },
+  capsuleGolem: { file: 'capsule-golem.png', scale: 135, rows: [['idle', -30, {}], ['broken', -30, { down: true }]] },
 } satisfies Record<string, SpriteSheet>;
 export type SpriteId = keyof typeof SPRITES;

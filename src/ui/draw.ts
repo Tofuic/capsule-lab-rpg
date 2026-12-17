@@ -1,10 +1,11 @@
-import { CREATURES, CREATURE_IDS, type CreatureId } from '../data/creatures';
+import { CREATURES, CREATURE_IDS, ELEMENT_LABEL, type CreatureId } from '../data/creatures';
 import { ENEMIES } from '../data/enemies';
 import { ITEMS, type ItemId } from '../data/items';
 import { SKILLS, type SkillId } from '../data/skills';
 import { FLOORS, FLOOR_ICON, FLOOR_LABEL } from '../data/tower';
 import type { RunState } from '../logic/run';
-import type { EnemyId } from '../data/enemies';
+import { ENEMY_MOVES, type EnemyId } from '../data/enemies';
+import type { Buffs } from '../logic/battle';
 import { drawSprite } from './sprites';
 
 type Ctx = CanvasRenderingContext2D;
@@ -88,32 +89,37 @@ export function drawCreature(c: Ctx, id: CreatureId, cx: number, cy: number, siz
   c.fillStyle = '#ffffff'; for (const s of [-1, 1]) { c.beginPath(); c.arc(cx + s * size * 0.12 + size * 0.015, cy + size * 0.035, size * 0.015, 0, 7); c.fill(); }
 }
 
-/** Original practice dummy: a padded sack on a post with a target on its chest. */
-function drawDummy(c: Ctx, id: EnemyId, cx: number, baseY: number, size: number, color: string, broken: boolean, tick: number) {
+/** Enemy: pre-rendered 2.5D sprite, or a plain colored blob until the sheet loads. */
+function drawFoe(c: Ctx, id: EnemyId, cx: number, baseY: number, size: number, color: string, down: boolean, tick: number, flash: boolean) {
   c.fillStyle = '#00000030'; c.beginPath(); c.ellipse(cx, baseY, size * 0.38, size * 0.09, 0, 0, 7); c.fill();
-  if (drawSprite(c, id, broken ? 'broken' : 'idle', broken ? 0 : tick / 16, cx, baseY, size * 0.95)) return;
-  c.strokeStyle = '#3b2c1c'; c.lineWidth = 3;
-  if (broken) {
-    c.fillStyle = '#7a5a36'; c.fillRect(cx - size * 0.05, baseY - size * 0.3, size * 0.1, size * 0.3);
-    c.save(); c.translate(cx + size * 0.25, baseY - size * 0.08); c.rotate(1.3);
-    c.fillStyle = color; rr(c, -size * 0.2, -size * 0.12, size * 0.4, size * 0.24, 10); c.fill(); c.stroke(); c.restore();
-    c.fillStyle = color; c.beginPath(); c.arc(cx - size * 0.3, baseY - size * 0.1, size * 0.12, 0, 7); c.fill(); c.stroke();
-    c.fillStyle = '#f3e5c0';
-    for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(cx + Math.cos(i * 1.1) * size * 0.35, baseY - size * 0.05 - Math.abs(Math.sin(i * 2.3)) * size * 0.2, size * 0.03, 0, 7); c.fill(); }
-    return;
+  if (flash) c.globalAlpha = 0.45;
+  if (!drawSprite(c, id, down ? 'broken' : 'idle', down ? 0 : tick / 14, cx, baseY, size * 0.95)) {
+    c.fillStyle = color; c.strokeStyle = '#2b3043'; c.lineWidth = 3;
+    c.beginPath(); c.ellipse(cx, baseY - size * 0.35, size * 0.35, size * (down ? 0.18 : 0.33), 0, 0, 7); c.fill(); c.stroke();
   }
-  const sway = Math.sin(tick / 25) * 0.04;
-  c.save(); c.translate(cx, baseY); c.rotate(sway);
-  c.fillStyle = '#7a5a36'; c.fillRect(-size * 0.05, -size * 0.45, size * 0.1, size * 0.45);
-  c.fillStyle = '#7a5a36'; c.fillRect(-size * 0.4, -size * 0.72, size * 0.8, size * 0.08);
-  c.fillStyle = color; rr(c, -size * 0.25, -size * 0.92, size * 0.5, size * 0.56, 14); c.fill(); c.stroke();
-  c.beginPath(); c.arc(0, -size * 1.07, size * 0.16, 0, 7); c.fill(); c.stroke();
-  for (const [r, col] of [[0.16, '#e2574c'], [0.11, '#f7f0e0'], [0.05, '#e2574c']] as const) {
-    c.fillStyle = col; c.beginPath(); c.arc(0, -size * 0.64, size * r, 0, 7); c.fill();
+  c.globalAlpha = 1;
+}
+
+/** Small "ATK+1" style tags for active buffs. */
+function buffTags(c: Ctx, buffs: Buffs, x: number, y: number) {
+  let dx = 0;
+  for (const st of ['atk', 'def'] as const) {
+    const b = buffs[st];
+    if (!b.stage) continue;
+    const label = `${st.toUpperCase()}${b.stage > 0 ? '+' : ''}${b.stage}`;
+    rr(c, x + dx, y, 48, 16, 8); c.fillStyle = b.stage > 0 ? '#e3793c' : '#5a7ce8'; c.fill();
+    text(c, label, x + dx + 24, y + 8, 10, '#fff');
+    dx += 52;
   }
-  c.strokeStyle = '#3b2c1c'; c.lineWidth = 2; c.beginPath();
-  c.moveTo(-size * 0.2, -size * 0.85); c.lineTo(size * 0.2, -size * 0.85); c.stroke();
-  c.restore();
+}
+
+/** Speech-bubble telegraph of the foe's next move. */
+function intentBubble(c: Ctx, label: string, big: boolean, x: number, y: number, tick: number) {
+  c.font = 'bold 12px -apple-system, sans-serif';
+  const w = c.measureText(label).width + 30, bob = Math.sin(tick / 12) * 2;
+  rr(c, x - w / 2, y + bob, w, 24, 12); c.fillStyle = big ? '#dd5a4a' : '#1d2433dd'; c.fill();
+  c.beginPath(); c.moveTo(x - 6, y + 24 + bob); c.lineTo(x + 6, y + 24 + bob); c.lineTo(x, y + 31 + bob); c.fill();
+  text(c, `${big ? '⚠' : '▸'} ${label}`, x, y + 12 + bob, 12, '#fff');
 }
 
 function bar(c: Ctx, x: number, y: number, w: number, v: number, max: number, col: string, label: string) {
@@ -199,11 +205,23 @@ export function drawBattle(c: Ctx, s: RunState) {
   c.fillStyle = boss ? '#b89f7a' : '#a9c98a';
   c.beginPath(); c.ellipse(VIEW_W * 0.7, VIEW_H * 0.44, 100, 24, 0, 0, 7); c.fill();
   c.beginPath(); c.ellipse(VIEW_W * 0.3, VIEW_H * 0.84, 110, 26, 0, 0, 7); c.fill();
-  drawDummy(c, b.enemy, VIEW_W * 0.7, VIEW_H * 0.44, 100 * e.size, e.color, b.over === 'win', s.tick);
-  if (p.hp > 0 || b.over !== 'lose') drawCreature(c, p.id, VIEW_W * 0.3, VIEW_H * 0.84 - 52, 120, s.tick + 20, true);
+  const fx = VIEW_W * 0.7, fy = VIEW_H * 0.44;
+  drawFoe(c, b.enemy, fx, fy, 100 * e.size, e.color, b.over === 'win', s.tick, b.enraged && Math.floor(s.tick / 20) % 6 === 0);
+  if (!b.over) {
+    const mv = ENEMY_MOVES[b.intent];
+    intentBubble(c, mv.intent, mv.power >= 12 || mv.kind === 'wind', fx - 10, fy - 100 * e.size * 1.25 - 34, s.tick);
+  }
+  if (p.hp > 0 || b.over !== 'lose') {
+    if (b.guarding) { c.strokeStyle = '#5a7ce8aa'; c.lineWidth = 4; c.beginPath(); c.arc(VIEW_W * 0.3, VIEW_H * 0.84 - 52, 70, 0, 7); c.stroke(); }
+    drawCreature(c, p.id, VIEW_W * 0.3, VIEW_H * 0.84 - 52, 120, s.tick + 20, true);
+  }
   card(c, 10, 44, 190, 46);
+  const el = e.element ? ELEMENT_LABEL[e.element] : '';
   text(c, e.name, 20, 58, 15, '#24283a', 'left');
+  if (el) text(c, el, 26 + c.measureText(e.name).width, 59, 11, '#5a6178', 'left', false);
   bar(c, 20, 74, 170, b.foeHp, b.foeMaxHp, b.foeHp ? '#3fb36a' : '#dd5a4a', 'HP');
+  buffTags(c, b.foeBuffs, 14, 96);
+  buffTags(c, b.myBuffs, VIEW_W - 196, VIEW_H * 0.5 - 20);
   card(c, VIEW_W - 200, VIEW_H * 0.5, 190, 72);
   text(c, CREATURES[p.id].name, VIEW_W - 190, VIEW_H * 0.5 + 14, 15, '#24283a', 'left');
   const f = p.hp / p.maxHp;

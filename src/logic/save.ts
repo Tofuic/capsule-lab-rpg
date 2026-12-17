@@ -1,13 +1,13 @@
 import { CREATURES } from '../data/creatures';
-import { ENEMIES } from '../data/enemies';
+import { ENEMIES, ENEMY_MOVES } from '../data/enemies';
 import { ITEMS } from '../data/items';
 import { SKILLS } from '../data/skills';
 import { FLOORS } from '../data/tower';
 import { PHASES, type RunState } from './run';
 
 export const SAVE_KEY = 'capsule-lab-rpg';
-/** v1 = single lab room (dropped). v2 = tower run. */
-export const SAVE_VERSION = 2;
+/** v1 = single lab room (dropped). v2 = tower run, 1-HP dummies. v3 = real battles (intents, guard, buffs). */
+export const SAVE_VERSION = 3;
 
 export function serialize(s: RunState): string {
   return JSON.stringify({ v: SAVE_VERSION, run: s });
@@ -30,7 +30,11 @@ export function parse(raw: string | null): RunState | null {
       if (![p.hp, p.maxHp, p.mp, p.maxMp, p.atk, p.def].every(isInt)) return null;
     } else if (r.phase !== 'pick') return null;
     if (!Object.keys(r.bag ?? {}).every((k) => k in ITEMS) || !(r.gear ?? []).every((k) => k in ITEMS)) return null;
-    if (r.phase === 'battle' && !(r.battle && r.battle.enemy in ENEMIES)) return null;
+    if (r.phase === 'battle') {
+      const b = r.battle;
+      if (!b || !(b.enemy in ENEMIES) || !(b.intent in ENEMY_MOVES) || !isInt(b.foeHp) || !isInt(b.aiStep)) return null;
+      for (const bf of [b.foeBuffs, b.myBuffs]) if (!bf || ![bf.atk?.stage, bf.atk?.turns, bf.def?.stage, bf.def?.turns].every(isInt)) return null;
+    }
     if (r.phase === 'reward' && !r.reward) return null;
     if (r.phase === 'shop' && !r.shop) return null;
     return r;

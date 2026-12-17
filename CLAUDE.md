@@ -6,3 +6,4 @@
 - Keep game logic pure in `src/logic/` with Vitest tests; data in `src/data/`; rendering in `src/ui/`.
 - Push to `main` deploys to https://tofuic.github.io/capsule-lab-rpg/ via GitHub Actions.
 - This repo is PUBLIC. Never commit personal info (real name, email, local paths, machine names, tokens/.env, screenshots with personal data). Commits use the GitHub noreply email. `npm run check:public` runs as a pre-commit hook (`.githooks/`) and in CI; review the diff before every push.
+- Battle numbers: data in `src/data/skills.ts` / `src/data/enemies.ts`, constants in `src/logic/battle.ts`. After retuning, run the balance test (`tests/game.test.ts` > boss > balance, uses the auto-player in `tests/sim.ts`).

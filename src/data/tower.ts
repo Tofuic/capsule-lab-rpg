@@ -6,17 +6,17 @@ export type ShopSlotDef = { kind: 'item'; id: ItemId } | { kind: 'skill'; id: Sk
 
 export type Floor =
   | { kind: 'pick'; name: string }
-  | { kind: 'battle'; name: string; enemy: EnemyId; skillOffers: number; skipChips: number }
+  | { kind: 'battle'; name: string; /** One is picked per run from the seed. */ enemies: EnemyId[]; skillOffers: number; skipChips: number }
   | { kind: 'shop'; name: string; slots: ShopSlotDef[] }
   | { kind: 'rest'; name: string; hpPct: number; mpPct: number }
-  | { kind: 'boss'; name: string; enemy: EnemyId };
+  | { kind: 'boss'; name: string; enemies: EnemyId[] };
 
 export type FloorKind = Floor['kind'];
 
 /** Test tower: 5 floors, climbed bottom to top. */
 export const FLOORS: Floor[] = [
   { kind: 'pick', name: 'Capsule Lab' },
-  { kind: 'battle', name: 'Training Hall', enemy: 'dummy', skillOffers: 2, skipChips: 20 },
+  { kind: 'battle', name: 'Training Hall', enemies: ['thistleMite', 'cinderMoth', 'puddleSlug'], skillOffers: 2, skipChips: 20 },
   { kind: 'shop', name: 'Vending Nook', slots: [
     { kind: 'item', id: 'berryTonic' },
     { kind: 'item', id: 'fizzDrop' },
@@ -24,7 +24,7 @@ export const FLOORS: Floor[] = [
     { kind: 'skill', id: 'focusJab', price: 35 },
   ] },
   { kind: 'rest', name: 'Sleep Nook', hpPct: 1, mpPct: 1 },
-  { kind: 'boss', name: 'Rooftop', enemy: 'bigDummy' },
+  { kind: 'boss', name: 'Rooftop', enemies: ['capsuleGolem'] },
 ];
 
 export const FLOOR_LABEL: Record<FloorKind, string> = {

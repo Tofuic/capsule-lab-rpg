@@ -15,7 +15,8 @@ const D = Math.PI / 180, only = process.argv[2];
 mkdirSync(new URL('../public/sprites/', import.meta.url), { recursive: true });
 for (const [id, sheet] of Object.entries(SPRITES)) {
   if (only && id !== only) continue;
-  const model = MODELS[id] ?? MODELS.dummy;
+  const model = MODELS[id];
+  if (!model) throw new Error(`no model for sprite ${id}`);
   const W = CELL * FRAMES, H = CELL * sheet.rows.length, out = new Uint8Array(W * H * 4);
   sheet.rows.forEach(([pose, yaw, opts], r) => {
     const frames = pose === 'broken' ? 1 : FRAMES;

@@ -1,9 +1,9 @@
 import { CREATURES, ELEMENT_LABEL, type CreatureId } from '../data/creatures';
-import { ENEMIES } from '../data/enemies';
+import { ENEMIES, type EnemyId } from '../data/enemies';
 import { ITEMS, type ItemId } from '../data/items';
 import { MAX_SKILLS, SKILLS, SKILL_POOL, type SkillId } from '../data/skills';
 import { FLOORS, FLOOR_LABEL, type Floor } from '../data/tower';
-import { calcDamage, startBattle, type BattleState } from './battle';
+import { canAct, startBattle, takeTurn, type Action, type BattleState, type Partner } from './battle';
 import { nextRandom } from './rng';
 
 export const TICK_HZ = 60;
@@ -11,13 +11,7 @@ export const TICK_HZ = 60;
 export type Phase = 'pick' | 'map' | 'battle' | 'reward' | 'shop' | 'rest' | 'victory' | 'defeat';
 export const PHASES: Phase[] = ['pick', 'map', 'battle', 'reward', 'shop', 'rest', 'victory', 'defeat'];
 
-export interface Partner {
-  id: CreatureId;
-  hp: number; maxHp: number;
-  mp: number; maxMp: number;
-  atk: number; def: number;
-  skills: SkillId[];
-}
+export type { Partner };
 
 export interface ShopSlot { kind: 'item' | 'skill'; id: string; price: number; sold: boolean }
 export interface Reward { chips: number; offers: SkillId[]; skipChips: number }
@@ -51,7 +45,7 @@ export function newRun(seed: number): RunState {
 export const currentFloor = (s: RunState): Floor => FLOORS[s.floor];
 export const nextFloor = (s: RunState): Floor | undefined => FLOORS[s.floor + 1];
 
-function rand(s: RunState): number {
+export function rand(s: RunState): number {
   const [v, n] = nextRandom(s.rng);
   s.rng = n;
   return v;
@@ -84,7 +78,7 @@ export function enterFloor(s: RunState): void {
   switch (f.kind) {
     case 'pick': s.phase = 'pick'; break;
     case 'battle':
-    case 'boss': beginBattle(s, f.enemy); break;
+    case 'boss': beginBattle(s, f.enemies[Math.floor(rand(s) * f.enemies.length)]); break;
     case 'shop':
       s.phase = 'shop';
       s.shop = f.slots.map((d) => d.kind === 'item'
@@ -105,72 +99,30 @@ function finishFloor(s: RunState, msg: string): void {
 }
 
 // ---------- battle ----------
-function beginBattle(s: RunState, enemy: keyof typeof ENEMIES): void {
-  const p = s.partner!;
-  const e = ENEMIES[enemy];
+function beginBattle(s: RunState, enemy: EnemyId): void {
   s.phase = 'battle';
-  s.battle = startBattle(enemy);
-  const hit = Math.min(e.opener, p.hp - 1);
-  p.hp -= hit;
-  s.battle.log = [`A ${e.name} springs to life!`, `It thumps ${name(s)} for ${hit}!`];
-}
-
-function foeAttacks(s: RunState): void {
-  const b = s.battle!, p = s.partner!, e = ENEMIES[b.enemy];
-  const dmg = calcDamage(8, e.atk, p.def, rand(s));
-  p.hp = Math.max(0, p.hp - dmg);
-  b.log.push(`${e.name} swings back for ${dmg}.`);
-  if (p.hp === 0) { b.over = 'lose'; b.log.push(`${name(s)} is worn out...`); }
+  s.battle = startBattle(enemy, () => rand(s));
 }
 
 export function canUseSkill(s: RunState, id: SkillId): boolean {
-  return !!s.partner && !!s.battle && !s.battle.over && s.partner.skills.includes(id) && s.partner.mp >= SKILLS[id].mp;
+  return canAct(s.battle, s.partner, { kind: 'skill', id }, s.bag);
 }
 
-export function useSkill(s: RunState, id: SkillId): void {
-  if (!canUseSkill(s, id)) return;
-  const b = s.battle!, p = s.partner!, sk = SKILLS[id], e = ENEMIES[b.enemy];
-  b.turn++;
-  b.bagOpen = false;
-  p.mp -= sk.mp;
-  if (sk.kind === 'heal') {
-    const before = p.hp;
-    p.hp = Math.min(p.maxHp, p.hp + sk.power);
-    b.log = [`${name(s)} used ${sk.name} and recovered ${p.hp - before} HP.`];
-  } else {
-    const dmg = calcDamage(sk.power, p.atk, e.def, rand(s));
-    b.foeHp = Math.max(0, b.foeHp - dmg);
-    b.log = [`${name(s)} used ${sk.name}! ${dmg} damage.`];
-    if (b.foeHp === 0) {
-      b.over = 'win';
-      b.log.push(`The ${e.name} falls apart in one blow!`);
-      return;
-    }
+export function act(s: RunState, a: Action): void {
+  if (s.phase !== 'battle' || !canAct(s.battle, s.partner, a, s.bag)) return;
+  if (a.kind === 'item') {
+    s.bag[a.id] = itemCount(s, a.id) - 1;
+    if (!s.bag[a.id]) delete s.bag[a.id];
   }
-  foeAttacks(s);
+  takeTurn(s.battle!, s.partner!, a, () => rand(s));
 }
+
+export const useSkill = (s: RunState, id: SkillId) => act(s, { kind: 'skill', id });
+export const useItem = (s: RunState, id: ItemId) => act(s, { kind: 'item', id });
+export const guard = (s: RunState) => act(s, { kind: 'guard' });
 
 export function itemCount(s: RunState, id: ItemId): number {
   return s.bag[id] ?? 0;
-}
-
-export function useItem(s: RunState, id: ItemId): void {
-  const b = s.battle, p = s.partner, it = ITEMS[id];
-  if (!b || !p || b.over || itemCount(s, id) <= 0 || it.kind === 'gear') return;
-  b.turn++;
-  b.bagOpen = false;
-  s.bag[id] = itemCount(s, id) - 1;
-  if (!s.bag[id]) delete s.bag[id];
-  if (it.kind === 'heal') {
-    const before = p.hp;
-    p.hp = Math.min(p.maxHp, p.hp + it.amount);
-    b.log = [`Used ${it.name}. ${name(s)} recovered ${p.hp - before} HP.`];
-  } else {
-    const before = p.mp;
-    p.mp = Math.min(p.maxMp, p.mp + it.amount);
-    b.log = [`Used ${it.name}. ${name(s)} recovered ${p.mp - before} MP.`];
-  }
-  foeAttacks(s);
 }
 
 export function toggleBag(s: RunState): void {
@@ -189,7 +141,7 @@ export function endBattle(s: RunState): void {
   if (f.kind === 'battle') {
     s.phase = 'reward';
     s.reward = { chips, offers: rollOffers(s, f.skillOffers), skipChips: f.skipChips };
-    s.msg = `You found ${chips} chips in the dummy's stuffing, and a skill disc case!`;
+    s.msg = `The ${ENEMIES[b.enemy].name} dropped ${chips} chips and a skill disc case!`;
   } else {
     finishFloor(s, `The ${ENEMIES[b.enemy].name} is down. You reached the top!`);
   }
@@ -197,14 +149,20 @@ export function endBattle(s: RunState): void {
 
 /** Random distinct skills from the pool that the partner does not know yet. */
 export function rollOffers(s: RunState, n: number): SkillId[] {
-  const pool = SKILL_POOL.filter((id) => !s.partner?.skills.includes(id));
+  const pool = SKILL_POOL.filter((id) => learnable(s, id));
   const out: SkillId[] = [];
   while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rand(s) * pool.length), 1)[0]);
   return out;
 }
 
+/** Partner does not know it yet and, for a signature skill, is the right partner. */
+export function learnable(s: RunState, id: SkillId): boolean {
+  const only = (SKILLS[id] as { only?: string }).only;
+  return !!s.partner && !s.partner.skills.includes(id) && (!only || only === s.partner.id);
+}
+
 export function canLearn(s: RunState, id: SkillId): boolean {
-  return !!s.partner && !s.partner.skills.includes(id) && s.partner.skills.length < MAX_SKILLS;
+  return learnable(s, id) && s.partner!.skills.length < MAX_SKILLS;
 }
 
 // ---------- reward ----------

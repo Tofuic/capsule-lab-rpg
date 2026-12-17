@@ -120,4 +120,104 @@ export const MODELS = {
     ].map((p) => ({ ...p, pos: R(p.pos), rot: [p.rot?.[0] ?? 0, p.rot?.[1] ?? 0, (p.rot?.[2] ?? 0) + sway] }));
     return [{ shape: 'cyl', pos: [0, 0.04, 0], scale: [0.35, 0.08, 0.35], color: '#5e4429' }, ...swayed];
   },
+  /** Leaf foe: a round burr on six twiggy legs, covered in thorns. */
+  thistleMite(t, { down = false } = {}) {
+    const [bx, by] = breathe(t, down ? 0 : 0.05);
+    const y = down ? 0.2 : 0.42 + Math.abs(Math.sin(t * TAU)) * 0.03;
+    const sq = down ? 0.7 : 1;
+    const thorns = [];
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU, up = i % 2 ? 0.55 : 0.15;
+      const dx = Math.cos(a) * Math.cos(up), dz = Math.sin(a) * Math.cos(up) * 0.9 - 0.1, dy = Math.sin(up);
+      thorns.push({ shape: 'cone', pos: [dx * 0.33 * bx, y + dy * 0.3 * sq, dz * 0.33], rot: [dz * 1.4, 0, -dx * 1.4], scale: [0.06, 0.18, 0.06], color: '#c7d96a' });
+    }
+    return [
+      ...[-1, 1].flatMap((sx) => [-0.15, 0.05, 0.22].map((z) => (
+        { shape: 'cyl', pos: [sx * 0.3, y * 0.45, z], rot: [0, 0, sx * (down ? 1.3 : 0.55)], scale: [0.025, y * 0.6 + 0.05, 0.025], color: '#5b4a2e' }))),
+      { shape: 'sphere', pos: [0, y, 0], scale: [0.36 * bx, 0.33 * by * sq, 0.34 * bx], color: '#6fae4f' },
+      { shape: 'lowsphere', pos: [0, y + 0.2 * sq, -0.05], scale: [0.2, 0.12, 0.18], color: '#4f8c3a' },
+      ...thorns,
+      { shape: 'sphere', pos: [0, y - 0.06 * sq, 0.31], scale: [0.09, 0.04, 0.03], color: '#3b2c1c', mat: 'unlit' },
+      ...eyes({ x: 0.12, y: y + 0.08 * sq, z: 0.3, size: 0.06, closed: down, tilt: 0.3 }),
+      ...(down ? dizzy(t, 0.75) : []),
+    ];
+  },
+
+  /** Ember foe: a plump moth with glowing ember wings. */
+  cinderMoth(t, { down = false } = {}) {
+    const flap = down ? -0.2 : Math.sin(t * TAU * 2) * 0.45;
+    const y = down ? 0.32 : 0.62 + Math.sin(t * TAU) * 0.05;
+    const wings = [-1, 1].flatMap((sx) => [
+      { shape: 'sphere', pos: [sx * 0.34, y + 0.12, -0.08], rot: [0, sx * 0.3, sx * (0.5 + flap)], scale: [0.32, 0.03, 0.24], color: '#e0773a' },
+      { shape: 'sphere', pos: [sx * 0.36, y + 0.13, -0.05], rot: [0, sx * 0.3, sx * (0.5 + flap)], scale: [0.14, 0.035, 0.1], color: '#ffd25a', mat: 'unlit' },
+      { shape: 'sphere', pos: [sx * 0.24, y - 0.1, -0.06], rot: [0, sx * 0.2, sx * (0.9 + flap * 0.6)], scale: [0.18, 0.03, 0.14], color: '#c95f2b' },
+    ]);
+    return [
+      ...wings,
+      { shape: 'sphere', pos: [0, y - 0.12, -0.05], scale: [0.15, 0.22, 0.15], color: '#7a4a33' },
+      { shape: 'sphere', pos: [0, y + 0.08, 0.02], scale: [0.2, 0.18, 0.18], color: '#f2e0c0' },
+      ...[-1, 1].flatMap((sx) => [
+        { shape: 'cyl', pos: [sx * 0.08, y + 0.3, 0.05], rot: [0.3, 0, -sx * 0.4], scale: [0.012, 0.12, 0.012], color: '#3b2c1c' },
+        { shape: 'sphere', pos: [sx * 0.13, y + 0.4, 0.09], scale: 0.035, color: '#ffa93a', mat: 'unlit' },
+      ]),
+      ...eyes({ x: 0.08, y: y + 0.12, z: 0.16, size: 0.05, closed: down }),
+      ...(down ? dizzy(t, 0.55) : []),
+    ];
+  },
+
+  /** Tide foe: a squishy slug with a shell-less wobble and two eye stalks. */
+  puddleSlug(t, { down = false } = {}) {
+    const [bx, by] = breathe(t, down ? 0 : 0.06);
+    const sq = down ? 0.55 : 1;
+    const wob = down ? 0 : Math.sin(t * TAU) * 0.08;
+    return [
+      { shape: 'sphere', pos: [0, 0.05, 0], scale: [0.5, 0.05, 0.42], color: '#9fd0f2', mat: 'gloss' },
+      { shape: 'sphere', pos: [0, 0.2 * sq, -0.12], scale: [0.36 * bx, 0.2 * by * sq, 0.42], color: '#4f9fd8', mat: 'gloss' },
+      { shape: 'sphere', pos: [0, 0.36 * sq, 0.16], scale: [0.25 * bx, 0.25 * by * sq, 0.24], color: '#4f9fd8', mat: 'gloss' },
+      { shape: 'sphere', pos: [0, 0.26 * sq, 0.3], scale: [0.16, 0.1 * sq, 0.08], color: '#bfe4ff' },
+      ...[-1, 1].flatMap((sx) => down
+        ? [{ shape: 'sphere', pos: [sx * 0.09, 0.4 * sq, 0.34], scale: [0.05, 0.012, 0.02], color: INK, mat: 'unlit' }]
+        : [
+          { shape: 'cyl', pos: [sx * 0.09, 0.66, 0.18], rot: [0, 0, -sx * 0.2 + wob], scale: [0.025, 0.15, 0.025], color: '#3d86bd' },
+          { shape: 'sphere', pos: [sx * 0.12 + wob * 0.6, 0.82, 0.2], scale: 0.06, color: '#ffffff' },
+          { shape: 'sphere', pos: [sx * 0.12 + wob * 0.6, 0.82, 0.25], scale: 0.035, color: INK, mat: 'gloss' },
+        ]),
+      ...(down ? dizzy(t, 0.55) : []),
+    ];
+  },
+
+  /** Boss: a hulking golem built from giant capsules, with a glowing core. */
+  capsuleGolem(t, { down = false } = {}) {
+    const [bx, by] = breathe(t, down ? 0 : 0.025);
+    const y = down ? -0.25 : 0;
+    const arm = down ? 1.2 : 0.25 + Math.sin(t * TAU) * 0.08;
+    const metal = '#8a93a8', dark = '#5d6578', glass = '#d7e3ef';
+    return [
+      ...[-1, 1].flatMap((sx) => [
+        { shape: 'cyl', pos: [sx * 0.2, 0.2, 0], scale: [0.13, 0.22, 0.13], color: dark },
+        { shape: 'box', pos: [sx * 0.2, 0.05, 0.05], scale: [0.2, 0.08, 0.26], color: metal },
+      ]),
+      { shape: 'sphere', pos: [0, y + 0.72 * by, 0], scale: [0.45 * bx, 0.42 * by, 0.36], color: glass, mat: 'gloss' },
+      { shape: 'cyl', pos: [0, y + 0.42, 0], scale: [0.42, 0.06, 0.34], color: dark },
+      { shape: 'cyl', pos: [0, y + 1.03 * by, 0], scale: [0.36, 0.07, 0.28], color: metal },
+      { shape: 'sphere', pos: [0, y + 0.72 * by, 0.3], scale: [0.13, 0.13, 0.09], color: down ? '#5d6578' : '#ff6a4d', mat: down ? 'toon' : 'unlit' },
+      ...[-1, 1].flatMap((sx) => [
+        { shape: 'sphere', pos: [sx * 0.52, y + 0.8, 0], scale: [0.14, 0.12, 0.14], color: metal },
+        { shape: 'cyl', pos: [sx * 0.62, y + 0.55, 0.05], rot: [0, 0, sx * arm], scale: [0.1, 0.24, 0.1], color: glass, mat: 'gloss' },
+        { shape: 'sphere', pos: [sx * (0.66 + arm * 0.18), y + 0.3, 0.08], scale: [0.14, 0.13, 0.14], color: metal },
+      ]),
+      { shape: 'sphere', pos: [0, y + 1.18 * by, 0.02], scale: [0.24, 0.17, 0.2], color: metal },
+      { shape: 'box', pos: [0, y + 1.2 * by, 0.18], scale: [0.3, 0.06, 0.03], color: '#262a3d', mat: 'unlit' },
+      ...(down ? [] : [-1, 1].map((sx) => ({ shape: 'sphere', pos: [sx * 0.08, y + 1.2 * by, 0.2], scale: [0.04, 0.025, 0.02], color: '#ffd34d', mat: 'unlit' }))),
+      ...(down ? dizzy(t, 1.1) : []),
+    ];
+  },
 };
+
+/** Three little stars circling over a knocked-out foe. */
+function dizzy(t, h) {
+  return [0, 1, 2].map((i) => {
+    const a = t * TAU + (i * TAU) / 3;
+    return { shape: 'lowsphere', pos: [Math.cos(a) * 0.22, h, Math.sin(a) * 0.22], scale: 0.05, color: '#ffd34d', mat: 'unlit' };
+  });
+}

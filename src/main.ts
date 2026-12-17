@@ -3,9 +3,9 @@ import { registerSW } from 'virtual:pwa-register';
 import { CREATURES, CREATURE_IDS, ELEMENT_LABEL, type CreatureId } from './data/creatures';
 import { ITEMS, type ItemId } from './data/items';
 import { SKILLS, type SkillId } from './data/skills';
-import { skillLabel } from './logic/battle';
+import { GUARD_MP, MP_REGEN, intentLabel, skillLabel } from './logic/battle';
 import {
-  TICK_HZ, buy, canBuy, canLearn, canUseSkill, climb, endBattle, floorTitle, itemCount, leaveRest, leaveShop, newRun,
+  TICK_HZ, buy, guard, canBuy, canLearn, canUseSkill, climb, endBattle, floorTitle, itemCount, leaveRest, leaveShop, newRun,
   pickPartner, rest, slotLabel, takeChips, takeSkill, toggleBag, update, useItem, useSkill, type RunState,
 } from './logic/run';
 import { load, store } from './logic/save';
@@ -129,7 +129,11 @@ function syncPanel() {
         return;
       }
       const skills = p.skills.map((id): Btn => ({ label: skillLabel(id), cls: skillCls(id), off: !canUseSkill(s, id), act: () => useSkill(s, id) }));
-      setPanel(log, [skills, [{ label: 'Bag', cls: 'no', act: () => toggleBag(s) }]]);
+      const info = box(`${b.log.map(esc).join('<br>')}<div class="stats">Next foe move: <b>${esc(intentLabel(b))}</b></div>`);
+      setPanel(info, [skills.slice(0, 2), ...(skills.length > 2 ? [skills.slice(2)] : []), [
+        { label: `Guard · +${GUARD_MP + MP_REGEN} MP`, cls: 'no', act: () => guard(s) },
+        { label: 'Bag', cls: 'no', act: () => toggleBag(s) },
+      ]]);
       return;
     }
     case 'reward': {
