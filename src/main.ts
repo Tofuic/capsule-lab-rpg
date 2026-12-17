@@ -26,10 +26,12 @@ let pickSel: CreatureId | null = null;
 let shopSel: number | null = null;
 
 let scale = 1;
+const PANEL_MIN = 370;
 function resize() {
   // Width comes from the letterboxed column (#stage), not the window, so desktop doesn't stretch.
   const vw = stage.clientWidth || window.innerWidth, vh = window.innerHeight;
-  scale = Math.min((vw - 16) / VIEW_W, (vh * 0.56) / VIEW_H);
+  // Reserve PANEL_MIN px below the canvas so the battle panel (HUD, log, 3 button rows) always fits on short screens.
+  scale = Math.max(0.4, Math.min((vw - 16) / VIEW_W, (vh * 0.56) / VIEW_H, (vh - PANEL_MIN) / VIEW_H));
   const dpr = window.devicePixelRatio || 1;
   canvas.style.width = `${Math.round(VIEW_W * scale)}px`;
   canvas.style.height = `${Math.round(VIEW_H * scale)}px`;
@@ -66,6 +68,7 @@ function setPanel(html: string, rows: Btn[][]) {
   if (key === panelKey) return;
   panelKey = key;
   panel.innerHTML = hud + html;
+  panel.classList.toggle('battle', s.phase === 'battle');
   for (const r of rows) {
     const row = document.createElement('div');
     row.className = 'row';
@@ -129,7 +132,7 @@ function syncPanel() {
         return;
       }
       const skills = p.skills.map((id): Btn => ({ label: skillLabel(id), cls: skillCls(id), off: !canUseSkill(s, id), act: () => useSkill(s, id) }));
-      const info = box(`${b.log.map(esc).join('<br>')}<div class="stats">Next foe move: <b>${esc(intentLabel(b))}</b></div>`);
+      const info = box(`<div class="intent">Next foe move: <b>${esc(intentLabel(b))}</b></div>${b.log.map(esc).join('<br>')}`);
       setPanel(info, [skills.slice(0, 2), ...(skills.length > 2 ? [skills.slice(2)] : []), [
         { label: `Guard · +${GUARD_MP + MP_REGEN} MP`, cls: 'no', act: () => guard(s) },
         { label: 'Bag', cls: 'no', act: () => toggleBag(s) },

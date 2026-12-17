@@ -11,12 +11,17 @@ html, body { margin: 0; height: 100%; background: #10141d; color: #f3efe6;
 #view { display: block; border-radius: 10px; box-shadow: 0 6px 24px #0006; }
 #panel { flex: 1 1 auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; min-height: 0; }
 .box { background: #f7f3ea; color: #24283a; border: 3px solid #3a4560; border-radius: 12px;
-  padding: 12px 14px; font-size: 16px; line-height: 1.35; min-height: 72px; position: relative; }
+  padding: 12px 14px; font-size: 16px; line-height: 1.35; min-height: 3.4em; position: relative;
+  /* Long text scrolls inside the box instead of spilling over (and blocking taps on) the buttons. */
+  flex: 0 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
 .box .more { position: absolute; right: 12px; bottom: 6px; font-size: 13px; color: #6a7290; animation: bob 0.9s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(3px); } }
 .hint { color: #b9c2d8; font-size: 15px; line-height: 1.4; }
 .status { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: #8f9ab5; }
-.row { display: flex; gap: 10px; flex-wrap: wrap; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; flex-shrink: 0; position: relative; z-index: 1; }
+#panel.battle .row button { min-height: 44px; font-size: 16px; padding: 6px; }
+#panel.battle .box { font-size: 15px; padding: 8px 12px; }
+.box .intent { font-size: 14px; color: #5d6b85; margin-bottom: 4px; }
 button { flex: 1 1 40%; min-height: 52px; font-size: 17px; font-weight: 600; border-radius: 12px;
   border: 0; background: #3a4a72; color: #fff; padding: 10px; }
 button:active { transform: scale(0.97); filter: brightness(1.15); }
