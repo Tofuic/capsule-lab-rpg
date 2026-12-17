@@ -29,12 +29,15 @@ Between floors the tower map shows your progress; tap **Climb**. Runs save autom
 - Tap buttons in the bottom panel. On floor 1 and the shop you can also tap capsules or machine slots on screen.
 - Skills cost MP (Bump is free). Bag items use a turn, so the enemy swings back.
 
-## Creatures (original, placeholder shapes)
+## Creatures (original 2.5D models)
 | Name | Element | Beats |
 |---|---|---|
 | Mossling | Leaf | Tide |
 | Emberpup | Ember | Leaf |
 | Driplet | Tide | Ember |
+
+## 2.5D art
+Characters are original low-poly models (`art/models.mjs`) rendered offline to cel-shaded sprite sheets by a small dependency-free toon renderer (`art/toon.mjs`): 3 light bands, cool shadows, rim light, ink outlines, 3x supersampling, fixed 3/4 camera. Sheets live in `public/sprites/` (front, back and sleeping poses, 4 idle frames each); the game draws them with Canvas 2D. Layout and camera are in `src/data/sprites.ts`. After editing a model run `npm run sprites` and commit the PNGs. Asset sources and licenses: [CREDITS.md](CREDITS.md).
 
 ## Dev
 ```

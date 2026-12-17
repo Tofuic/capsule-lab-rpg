@@ -200,3 +200,20 @@ describe('save', () => {
     expect(parse(JSON.stringify(bad))).toBeNull();
   });
 });
+
+describe('2.5D sprites', async () => {
+  const { existsSync } = await import('node:fs');
+  const { SPRITES } = await import('../src/data/sprites');
+  it('every creature and enemy has a rendered sheet with the poses the game draws', () => {
+    for (const id of CREATURE_IDS) {
+      const s = SPRITES[id];
+      expect(s.rows.map((r) => r[0])).toEqual(expect.arrayContaining(['front', 'back', 'asleep']));
+      expect(existsSync(`public/sprites/${s.file}`)).toBe(true);
+    }
+    for (const id of Object.keys(ENEMIES) as (keyof typeof ENEMIES)[]) {
+      const s = SPRITES[id];
+      expect(s.rows.map((r) => r[0])).toEqual(expect.arrayContaining(['idle', 'broken']));
+      expect(existsSync(`public/sprites/${s.file}`)).toBe(true);
+    }
+  });
+});

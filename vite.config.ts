@@ -6,7 +6,7 @@ export default defineConfig(({ command }) => ({
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon-192.png', 'icon-512.png'],
+      includeAssets: ['icon-192.png', 'icon-512.png', 'sprites/*.png'],
       manifest: {
         name: 'Capsule Lab',
         short_name: 'Capsule Lab',

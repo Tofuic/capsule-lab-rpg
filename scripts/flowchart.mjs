@@ -19,6 +19,7 @@ export const FLOWS = {
     nodes: [
       ['purple', 'You ask for a change', 'From the Claude app'],
       ['teal', 'Claude edits the game', 'capsule-lab-rpg folder'],
+      ['teal', 'Render 2.5D sprites', 'npm run sprites, if models changed'],
       ['teal', 'Tests and build', 'Must pass before push'],
       ['coral', 'Push to GitHub', 'Tofuic/capsule-lab-rpg'],
       ['coral', 'GitHub Actions', 'Test, build, deploy'],

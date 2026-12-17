@@ -10,6 +10,7 @@ import {
 } from './logic/run';
 import { load, store } from './logic/save';
 import { CAPSULE_SPOTS, SHOP_SLOTS, VIEW_H, VIEW_W, drawBattle, drawEnd, drawMap, drawPick, drawRest, drawReward, drawShop } from './ui/draw';
+import { loadSprites } from './ui/sprites';
 
 registerSW({ immediate: true });
 
@@ -199,4 +200,5 @@ function frame(now: number) {
   if (key !== savedKey) { savedKey = key; store(state); }
   requestAnimationFrame(frame);
 }
+loadSprites();
 requestAnimationFrame(frame);

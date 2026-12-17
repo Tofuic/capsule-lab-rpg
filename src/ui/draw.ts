@@ -4,6 +4,8 @@ import { ITEMS, type ItemId } from '../data/items';
 import { SKILLS, type SkillId } from '../data/skills';
 import { FLOORS, FLOOR_ICON, FLOOR_LABEL } from '../data/tower';
 import type { RunState } from '../logic/run';
+import type { EnemyId } from '../data/enemies';
+import { drawSprite } from './sprites';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -50,6 +52,9 @@ export function drawCreature(c: Ctx, id: CreatureId, cx: number, cy: number, siz
   const col = CREATURES[id].color;
   const breathe = Math.sin(tick / (asleep ? 40 : 15)) * size * 0.02;
   c.fillStyle = '#00000030'; c.beginPath(); c.ellipse(cx, cy + size * 0.45, size * 0.4, size * 0.1, 0, 0, 7); c.fill();
+  // 2.5D pre-rendered sprite (falls back to the vector shapes below until the sheet has loaded).
+  const pose = back ? 'back' : asleep ? 'asleep' : 'front';
+  if (drawSprite(c, id, pose, tick / (asleep ? 24 : 12), cx, cy + size * 0.45, size * 0.95)) return;
   c.fillStyle = col; c.strokeStyle = '#2b3043'; c.lineWidth = 3;
   if (id === 'mossling') {
     c.beginPath(); c.ellipse(cx, cy + size * 0.1, size * 0.4, size * 0.33 + breathe, 0, 0, 7); c.fill(); c.stroke();
@@ -84,8 +89,9 @@ export function drawCreature(c: Ctx, id: CreatureId, cx: number, cy: number, siz
 }
 
 /** Original practice dummy: a padded sack on a post with a target on its chest. */
-function drawDummy(c: Ctx, cx: number, baseY: number, size: number, color: string, broken: boolean, tick: number) {
+function drawDummy(c: Ctx, id: EnemyId, cx: number, baseY: number, size: number, color: string, broken: boolean, tick: number) {
   c.fillStyle = '#00000030'; c.beginPath(); c.ellipse(cx, baseY, size * 0.38, size * 0.09, 0, 0, 7); c.fill();
+  if (drawSprite(c, id, broken ? 'broken' : 'idle', broken ? 0 : tick / 16, cx, baseY, size * 0.95)) return;
   c.strokeStyle = '#3b2c1c'; c.lineWidth = 3;
   if (broken) {
     c.fillStyle = '#7a5a36'; c.fillRect(cx - size * 0.05, baseY - size * 0.3, size * 0.1, size * 0.3);
@@ -193,7 +199,7 @@ export function drawBattle(c: Ctx, s: RunState) {
   c.fillStyle = boss ? '#b89f7a' : '#a9c98a';
   c.beginPath(); c.ellipse(VIEW_W * 0.7, VIEW_H * 0.44, 100, 24, 0, 0, 7); c.fill();
   c.beginPath(); c.ellipse(VIEW_W * 0.3, VIEW_H * 0.84, 110, 26, 0, 0, 7); c.fill();
-  drawDummy(c, VIEW_W * 0.7, VIEW_H * 0.44, 100 * e.size, e.color, b.over === 'win', s.tick);
+  drawDummy(c, b.enemy, VIEW_W * 0.7, VIEW_H * 0.44, 100 * e.size, e.color, b.over === 'win', s.tick);
   if (p.hp > 0 || b.over !== 'lose') drawCreature(c, p.id, VIEW_W * 0.3, VIEW_H * 0.84 - 52, 120, s.tick + 20, true);
   card(c, 10, 44, 190, 46);
   text(c, e.name, 20, 58, 15, '#24283a', 'left');
