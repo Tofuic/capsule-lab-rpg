@@ -2,12 +2,15 @@ import { CREATURES } from '../data/creatures';
 import { ENEMIES, ENEMY_MOVES } from '../data/enemies';
 import { ITEMS } from '../data/items';
 import { SKILLS } from '../data/skills';
-import { FLOORS } from '../data/tower';
+import { ROOM_ICON, TOWER } from '../data/tower';
 import { PHASES, type RunState } from './run';
 
 export const SAVE_KEY = 'capsule-lab-rpg';
-/** v1 = single lab room (dropped). v2 = tower run, 1-HP dummies. v3 = real battles (intents, guard, buffs). */
-export const SAVE_VERSION = 3;
+/**
+ * v1 = single lab room (dropped). v2 = tower run, 1-HP dummies. v3 = real battles (intents, guard, buffs).
+ * v4 = generated branching map (map, room, level, loot, 'treasure' phase).
+ */
+export const SAVE_VERSION = 4;
 
 export function serialize(s: RunState): string {
   return JSON.stringify({ v: SAVE_VERSION, run: s });
@@ -22,7 +25,10 @@ export function parse(raw: string | null): RunState | null {
     const d = JSON.parse(raw);
     if (d?.v !== SAVE_VERSION) return null;
     const r = d.run as RunState;
-    if (!PHASES.includes(r.phase) || !isInt(r.floor) || r.floor < 0 || r.floor >= FLOORS.length) return null;
+    if (!PHASES.includes(r.phase) || !Array.isArray(r.map) || !isInt(r.room) || !isInt(r.level)) return null;
+    if (!r.map.every((m, i) => m?.id === i && m.kind in ROOM_ICON && isInt(m.floor) && m.floor >= 0 && m.floor < TOWER.floors
+      && Array.isArray(m.next) && m.next.every((n) => isInt(n) && r.map[n]?.floor === m.floor + 1))) return null;
+    if (!r.map[r.room] || r.map[r.room].floor !== r.floor) return null;
     if (!isInt(r.chips) || !isInt(r.rng) || !isInt(r.tick)) return null;
     if (r.partner) {
       const p = r.partner;
@@ -37,6 +43,7 @@ export function parse(raw: string | null): RunState | null {
     }
     if (r.phase === 'reward' && !r.reward) return null;
     if (r.phase === 'shop' && !r.shop) return null;
+    if (r.phase === 'treasure' && !(r.loot && r.loot.gear in ITEMS && (r.loot.skill === null || r.loot.skill in SKILLS))) return null;
     return r;
   } catch {
     return null;

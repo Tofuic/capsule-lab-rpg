@@ -2,8 +2,9 @@ import { CREATURES, CREATURE_IDS, ELEMENT_LABEL, type CreatureId } from '../data
 import { ENEMIES } from '../data/enemies';
 import { ITEMS, type ItemId } from '../data/items';
 import { SKILLS, type SkillId } from '../data/skills';
-import { FLOORS, FLOOR_ICON, FLOOR_LABEL } from '../data/tower';
-import type { RunState } from '../logic/run';
+import { ROOM_ICON, ROOM_NAME, TOWER } from '../data/tower';
+import type { Room } from '../logic/map';
+import { currentRoom, type RunState } from '../logic/run';
 import { ENEMY_MOVES, type EnemyId } from '../data/enemies';
 import type { Buffs } from '../logic/battle';
 import { drawSprite } from './sprites';
@@ -32,9 +33,10 @@ function room(c: Ctx, wall: string, wallLow: string, floorA: string, floorB: str
 }
 
 function floorTag(c: Ctx, s: RunState) {
-  const f = FLOORS[s.floor];
-  rr(c, 8, 8, 170, 26, 13); c.fillStyle = '#1d2433cc'; c.fill();
-  text(c, `F${s.floor + 1} · ${f.name}`, 18, 21, 13, '#f3efe6', 'left');
+  const label = `F${s.floor + 1} · ${ROOM_NAME[currentRoom(s).kind]}${s.partner ? ` · Lv ${s.level}` : ''}`;
+  c.font = 'bold 13px -apple-system, sans-serif';
+  rr(c, 8, 8, Math.max(150, c.measureText(label).width + 22), 26, 13); c.fillStyle = '#1d2433cc'; c.fill();
+  text(c, label, 18, 21, 13, '#f3efe6', 'left');
 }
 
 /** Original capsule design: a glass vial with a metal cap and element-colored liquid. */
@@ -168,36 +170,61 @@ export function drawPick(c: Ctx, s: RunState, sel: CreatureId | null) {
   floorTag(c, s);
 }
 
+/** Map layout: floor rows bottom (F1) to top, TOWER.lanes columns. Shared with tap hit-testing in main.ts. */
+const MAP_TOP = 62, MAP_BOTTOM = VIEW_H - 22, MAP_X0 = 112, MAP_DX = 84;
+export const MAP_HIT_R = 22;
+export function roomPos(rm: Room): { x: number; y: number } {
+  const dy = (MAP_BOTTOM - MAP_TOP) / (TOWER.floors - 1);
+  return { x: MAP_X0 + rm.lane * MAP_DX, y: MAP_BOTTOM - rm.floor * dy };
+}
+
+const ROOM_COLOR: Record<Room['kind'], string> = {
+  pick: '#8a93a8', battle: '#d0574a', treasure: '#d9a23a', shop: '#4f8fd0', rest: '#3fae86', boss: '#8a4fd0',
+};
+
 export function drawMap(c: Ctx, s: RunState) {
   const g = c.createLinearGradient(0, 0, 0, VIEW_H);
-  g.addColorStop(0, '#2a3552'); g.addColorStop(1, '#4b5a7c'); c.fillStyle = g; c.fillRect(0, 0, VIEW_W, VIEW_H);
-  for (let i = 0; i < 30; i++) { c.fillStyle = '#ffffff55'; c.fillRect((i * 97) % VIEW_W, (i * 53) % (VIEW_H * 0.5), 2, 2); }
-  const n = FLOORS.length, fh = 64, tw = 220, tx = (VIEW_W - tw) / 2, base = VIEW_H - 30;
-  c.fillStyle = '#3b4359'; c.fillRect(0, base, VIEW_W, 30);
-  // roof
-  c.fillStyle = '#7a4fb5'; c.beginPath(); c.moveTo(tx - 14, base - n * fh); c.lineTo(VIEW_W / 2, base - n * fh - 46); c.lineTo(tx + tw + 14, base - n * fh); c.fill();
-  for (let i = 0; i < n; i++) {
-    const y = base - (i + 1) * fh, f = FLOORS[i];
-    const done = i < s.floor || (i === s.floor && s.phase === 'map');
-    const here = i === s.floor, next = i === s.floor + 1 && s.phase === 'map';
-    c.fillStyle = here ? '#f7f3ea' : done ? '#b9c0cf' : '#d9d2c2';
-    c.strokeStyle = '#2b3043'; c.lineWidth = 3; c.fillRect(tx, y, tw, fh); c.strokeRect(tx, y, tw, fh);
-    c.fillStyle = next ? '#ffd34d' : '#24283a';
-    c.beginPath(); c.arc(tx + 28, y + fh / 2, 16, 0, 7); c.fill();
-    text(c, FLOOR_ICON[f.kind], tx + 28, y + fh / 2 + 1, 16, next ? '#24283a' : '#f7f3ea');
-    text(c, `F${i + 1}  ${FLOOR_LABEL[f.kind]}`, tx + 54, y + fh / 2 - 8, 14, '#24283a', 'left');
-    text(c, done ? 'cleared ✓' : f.name, tx + 54, y + fh / 2 + 10, 12, '#5d6b85', 'left', false);
-    if (here && s.partner) drawCreature(c, s.partner.id, tx + tw - 30, y + fh / 2 + 2, 40, s.tick, false);
-    if (next) {
-      const bob = Math.sin(s.tick / 10) * 3;
-      text(c, '▲', tx + tw + 20, y + fh / 2 + bob, 20, '#ffd34d');
-    }
+  g.addColorStop(0, '#222b45'); g.addColorStop(1, '#46557a'); c.fillStyle = g; c.fillRect(0, 0, VIEW_W, VIEW_H);
+  for (let i = 0; i < 30; i++) { c.fillStyle = '#ffffff40'; c.fillRect((i * 97) % VIEW_W, (i * 53) % (VIEW_H * 0.6), 2, 2); }
+  // tower body behind the rooms
+  const left = MAP_X0 - 34, right = MAP_X0 + (TOWER.lanes - 1) * MAP_DX + 34;
+  c.fillStyle = '#ffffff10'; rr(c, left, MAP_TOP - 22, right - left, MAP_BOTTOM - MAP_TOP + 40, 14); c.fill();
+  const here = currentRoom(s), next = s.phase === 'map' ? new Set(here.next) : new Set<number>();
+  for (const rm of s.map) for (const n of rm.next) {
+    const a = roomPos(rm), b = roomPos(s.map[n]);
+    const live = rm.id === here.id && next.has(n);
+    c.strokeStyle = live ? '#ffd34d' : rm.floor < here.floor ? '#ffffff22' : '#ffffff55';
+    c.lineWidth = live ? 4 : 2;
+    c.setLineDash(live ? [] : [4, 4]);
+    c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
   }
+  c.setLineDash([]);
+  for (let f = 0; f < TOWER.floors; f++) {
+    const y = roomPos({ floor: f, lane: 0 } as Room).y;
+    text(c, `F${f + 1}`, 40, y, 12, f === s.floor ? '#ffd34d' : '#b9c2d8', 'center', f === s.floor);
+  }
+  const pulse = 1 + Math.sin(s.tick / 9) * 0.12;
+  for (const rm of s.map) {
+    const { x, y } = roomPos(rm);
+    const isNext = next.has(rm.id), isHere = rm.id === here.id, past = rm.floor < here.floor;
+    const r = (rm.kind === 'boss' ? 17 : 13) * (isNext ? pulse : 1);
+    if (isNext) { c.fillStyle = '#ffd34d55'; c.beginPath(); c.arc(x, y, r + 7, 0, 7); c.fill(); }
+    c.fillStyle = past && !isHere ? '#5b6582' : ROOM_COLOR[rm.kind];
+    c.strokeStyle = isHere ? '#ffffff' : isNext ? '#ffd34d' : '#1d2433';
+    c.lineWidth = isHere || isNext ? 3 : 2;
+    c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke();
+    text(c, ROOM_ICON[rm.kind], x, y + 1, rm.kind === 'boss' ? 16 : 13, '#fff8ea');
+  }
+  if (s.partner) {
+    const p = roomPos(here);
+    drawCreature(c, s.partner.id, p.x + 30, p.y - 4, 30, s.tick, false);
+  }
+  floorTag(c, s);
 }
 
 export function drawBattle(c: Ctx, s: RunState) {
   const b = s.battle!, p = s.partner!, e = ENEMIES[b.enemy];
-  const boss = FLOORS[s.floor].kind === 'boss';
+  const boss = currentRoom(s).kind === 'boss';
   const g = c.createLinearGradient(0, 0, 0, VIEW_H);
   if (boss) { g.addColorStop(0, '#f2a96b'); g.addColorStop(0.55, '#f6d6a8'); g.addColorStop(1, '#c9b99a'); }
   else { g.addColorStop(0, '#bfe3f2'); g.addColorStop(0.55, '#e8f2d8'); g.addColorStop(1, '#cfe2b0'); }
@@ -215,12 +242,12 @@ export function drawBattle(c: Ctx, s: RunState) {
     if (b.guarding) { c.strokeStyle = '#5a7ce8aa'; c.lineWidth = 4; c.beginPath(); c.arc(VIEW_W * 0.3, VIEW_H * 0.84 - 52, 70, 0, 7); c.stroke(); }
     drawCreature(c, p.id, VIEW_W * 0.3, VIEW_H * 0.84 - 52, 120, s.tick + 20, true);
   }
-  card(c, 10, 44, 190, 46);
+  card(c, 10, 44, 190, 54);
   const el = e.element ? ELEMENT_LABEL[e.element] : '';
   text(c, e.name, 20, 58, 15, '#24283a', 'left');
   if (el) text(c, el, 26 + c.measureText(e.name).width, 59, 11, '#5a6178', 'left', false);
-  bar(c, 20, 74, 170, b.foeHp, b.foeMaxHp, b.foeHp ? '#3fb36a' : '#dd5a4a', 'HP');
-  buffTags(c, b.foeBuffs, 14, 96);
+  bar(c, 20, 82, 170, b.foeHp, b.foeMaxHp, b.foeHp ? '#3fb36a' : '#dd5a4a', 'HP');
+  buffTags(c, b.foeBuffs, 14, 104);
   buffTags(c, b.myBuffs, VIEW_W - 196, VIEW_H * 0.5 - 20);
   card(c, VIEW_W - 200, VIEW_H * 0.5, 190, 72);
   text(c, CREATURES[p.id].name, VIEW_W - 190, VIEW_H * 0.5 + 14, 15, '#24283a', 'left');
@@ -309,11 +336,22 @@ export function drawEnd(c: Ctx, s: RunState) {
     c.fillRect((i * 67) % VIEW_W, t * VIEW_H, 6, 10);
   }
   text(c, win ? 'TOP OF THE TOWER!' : 'CLIMB OVER', VIEW_W / 2, 80, 26, win ? '#3a2410' : '#d8deea');
-  text(c, `Reached floor ${s.floor + 1} of ${FLOORS.length}`, VIEW_W / 2, 116, 15, win ? '#3a2410' : '#b9c2d8', 'center', false);
+  text(c, `Reached floor ${s.floor + 1} of ${TOWER.floors} · Lv ${s.level}`, VIEW_W / 2, 116, 15, win ? '#3a2410' : '#b9c2d8', 'center', false);
   if (s.partner) drawCreature(c, s.partner.id, VIEW_W / 2, VIEW_H * 0.56, 130, s.tick, false, !win);
 }
 
 const EL_COLOR = { leaf: '#3f9a52', ember: '#d0662b', tide: '#2f78c4' } as const;
+
+function disc(c: Ctx, id: SkillId, x: number, y: number) {
+  const el = SKILLS[id].element;
+  c.fillStyle = el ? EL_COLOR[el] : SKILLS[id].kind === 'heal' ? '#b5487a' : '#7a6bd0';
+  c.beginPath(); c.arc(x, y, 24, 0, 7); c.fill();
+  c.fillStyle = '#f7f3ea'; c.beginPath(); c.arc(x, y, 8, 0, 7); c.fill();
+}
+function gearRing(c: Ctx, color: string) {
+  c.lineWidth = 8; c.strokeStyle = color; c.beginPath(); c.arc(0, 0, 18, 0, 7); c.stroke();
+  c.lineWidth = 2; c.strokeStyle = '#2b3043'; c.beginPath(); c.arc(0, 0, 23, 0, 7); c.stroke();
+}
 
 export function drawReward(c: Ctx, s: RunState) {
   room(c, '#6b8a6a', '#7d9c7b', '#e8f2d8', '#dfeacb');
@@ -328,7 +366,18 @@ export function drawReward(c: Ctx, s: RunState) {
   c.fillStyle = '#6e4329'; rr(c, cx - 86, cy - 62, 172, 30, 10); c.fill();
   c.fillStyle = '#e0b13c'; c.fillRect(cx - 80, cy + 4, 160, 8); c.fillRect(cx - 10, cy - 10, 20, 30);
   c.fillStyle = '#2a1c12'; rr(c, cx - 74, cy - 18, 148, 14, 4); c.fill();
-  // offered skill discs float up
+  // offered skill discs float up (battle reward), or the crate's three picks (treasure)
+  if (s.loot) {
+    const l = s.loot, picks: [string, () => void][] = [];
+    if (l.skill) { const sk = l.skill; picks.push([SKILLS[sk].name, () => disc(c, sk, 0, 0)]); }
+    picks.push([ITEMS[l.gear].name, () => gearRing(c, ITEMS[l.gear].color)]);
+    picks.push([`${l.chips} chips`, () => { c.fillStyle = '#f0c43c'; c.beginPath(); c.arc(0, 0, 18, 0, 7); c.fill(); text(c, '◆', 0, 1, 16, '#8a5a10'); }]);
+    picks.forEach(([label, art], i) => {
+      const x = cx + (i - (picks.length - 1) / 2) * 104, y = cy - 120 + Math.sin(s.tick / 20 + i) * 6;
+      c.save(); c.translate(x, y); art(); c.restore();
+      text(c, label, x, y + 40, 12, '#24283a');
+    });
+  }
   const offers = s.reward?.offers ?? [];
   offers.forEach((id, i) => {
     const el = SKILLS[id].element;

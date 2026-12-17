@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="480" viewBox="0 0 480 680" role="img">
-<title>How a tower climb plays</title><desc>F1 · Capsule Lab, then F2 · Battle, then Treasure, then F3 · Vending machine, then F4 · Rest pod, then F5 · Final battle, then Top of the tower</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="514" viewBox="0 0 514 764" role="img">
+<title>How a tower climb plays</title><desc>F1 · Capsule Lab, then F2 · Battle, then Tower map, then Pick a linked room above, then Battle, Treasure, Shop, Rest, then F11 · Summit rest pod, then F12 · Final battle, then Top of the tower</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
-<rect width="480" height="680" fill="#ffffff"/>
-<text x="240" y="22" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#2C2C2C">How a tower climb plays</text>
+<rect width="514" height="764" fill="#ffffff"/>
+<text x="257" y="22" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#2C2C2C">How a tower climb plays</text>
 <rect x="40" y="38" width="12" height="12" rx="3" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.5"/>
 <text x="58" y="44" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">Floor</text>
 <rect x="115" y="38" width="12" height="12" rx="3" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
@@ -11,43 +11,54 @@
 <text x="250" y="44" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">Battle</text>
 <rect x="314" y="38" width="12" height="12" rx="3" fill="#FAECE7" stroke="#993C1D" stroke-width="0.5"/>
 <text x="332" y="44" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">Run over</text>
-<g><rect x="20" y="64" width="240" height="56" rx="8" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.5"/>
-<text x="140" y="83" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#2C2C2C">F1 · Capsule Lab</text>
-<text x="140" y="103" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">Tap a capsule, choose a partner</text></g>
-<line x1="140" y1="122" x2="140" y2="144" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
-<g><rect x="20" y="148" width="240" height="56" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
-<text x="140" y="167" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#085041">F2 · Battle</text>
-<text x="140" y="187" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#0F6E56">Mite, Moth or Slug (random)</text></g>
-<g><rect x="296" y="152" width="150" height="48" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="0.5"/>
-<text x="371" y="168" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#712B13">Partner worn out</text>
-<text x="371" y="186" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#993C1D">Defeat, run ends</text></g>
-<line x1="262" y1="176" x2="292" y2="176" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
-<text x="278" y="167" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">lose</text>
-<line x1="140" y1="206" x2="140" y2="228" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
-<g><rect x="20" y="232" width="240" height="56" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
-<text x="140" y="251" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#633806">Treasure</text>
-<text x="140" y="271" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#854F0B">Learn a skill or take chips</text></g>
-<line x1="140" y1="290" x2="140" y2="312" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
-<g><rect x="20" y="316" width="240" height="56" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
-<text x="140" y="335" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#633806">F3 · Vending machine</text>
-<text x="140" y="355" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#854F0B">Buy items, gear or a skill</text></g>
-<line x1="140" y1="374" x2="140" y2="396" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
-<g><rect x="20" y="400" width="240" height="56" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
-<text x="140" y="419" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#633806">F4 · Rest pod</text>
-<text x="140" y="439" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#854F0B">Restore HP and MP</text></g>
-<line x1="140" y1="458" x2="140" y2="480" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
-<g><rect x="20" y="484" width="240" height="56" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
-<text x="140" y="503" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#085041">F5 · Final battle</text>
-<text x="140" y="523" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#0F6E56">Capsule Golem boss</text></g>
-<g><rect x="296" y="488" width="150" height="48" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="0.5"/>
-<text x="371" y="504" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#712B13">Partner worn out</text>
-<text x="371" y="522" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#993C1D">Defeat, run ends</text></g>
-<line x1="262" y1="512" x2="292" y2="512" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
-<text x="278" y="503" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">lose</text>
-<line x1="140" y1="542" x2="140" y2="564" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
-<g><rect x="20" y="568" width="240" height="56" rx="8" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.5"/>
-<text x="140" y="587" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#2C2C2C">Top of the tower</text>
-<text x="140" y="607" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">Victory, see your run summary</text></g>
-<path d="M 260 596 L 466 596 L 466 92 L 266 92" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
-<text x="240" y="650" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">↻ Climb again. Between floors: tower map, tap Climb</text>
+<g><rect x="54" y="64" width="240" height="56" rx="8" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.5"/>
+<text x="174" y="83" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#2C2C2C">F1 · Capsule Lab</text>
+<text x="174" y="103" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">Tap a capsule, choose a partner</text></g>
+<line x1="174" y1="122" x2="174" y2="144" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+<g><rect x="54" y="148" width="240" height="56" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+<text x="174" y="167" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#085041">F2 · Battle</text>
+<text x="174" y="187" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#0F6E56">Mite, Moth or Slug (random)</text></g>
+<g><rect x="330" y="152" width="150" height="48" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="0.5"/>
+<text x="405" y="168" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#712B13">Partner worn out</text>
+<text x="405" y="186" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#993C1D">Defeat, run ends</text></g>
+<line x1="296" y1="176" x2="326" y2="176" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+<text x="312" y="167" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">lose</text>
+<line x1="174" y1="206" x2="174" y2="228" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+<g><rect x="54" y="232" width="240" height="56" rx="8" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.5"/>
+<text x="174" y="251" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#2C2C2C">Tower map</text>
+<text x="174" y="271" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">Seeded: 3 columns, F3 to F10</text></g>
+<line x1="174" y1="290" x2="174" y2="312" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+<g><rect x="54" y="316" width="240" height="56" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
+<text x="174" y="335" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#633806">Pick a linked room above</text>
+<text x="174" y="355" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#854F0B">2-3 choices per floor</text></g>
+<line x1="174" y1="374" x2="174" y2="396" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+<g><rect x="54" y="400" width="240" height="56" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+<text x="174" y="419" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#085041">Battle, Treasure, Shop, Rest</text>
+<text x="174" y="439" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#0F6E56">Win = level up + reward</text></g>
+<g><rect x="330" y="404" width="150" height="48" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="0.5"/>
+<text x="405" y="420" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#712B13">Partner worn out</text>
+<text x="405" y="438" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#993C1D">Defeat, run ends</text></g>
+<line x1="296" y1="428" x2="326" y2="428" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+<text x="312" y="419" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">lose</text>
+<path d="M 54 428 L 36 428 L 36 260 L 48 260" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+<text x="28" y="344" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 28 344)" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">until F10</text>
+<line x1="174" y1="458" x2="174" y2="480" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+<g><rect x="54" y="484" width="240" height="56" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
+<text x="174" y="503" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#633806">F11 · Summit rest pod</text>
+<text x="174" y="523" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#854F0B">All routes merge, full heal</text></g>
+<line x1="174" y1="542" x2="174" y2="564" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+<g><rect x="54" y="568" width="240" height="56" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
+<text x="174" y="587" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#085041">F12 · Final battle</text>
+<text x="174" y="607" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#0F6E56">Capsule Golem boss</text></g>
+<g><rect x="330" y="572" width="150" height="48" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="0.5"/>
+<text x="405" y="588" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#712B13">Partner worn out</text>
+<text x="405" y="606" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#993C1D">Defeat, run ends</text></g>
+<line x1="296" y1="596" x2="326" y2="596" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+<text x="312" y="587" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">lose</text>
+<line x1="174" y1="626" x2="174" y2="648" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+<g><rect x="54" y="652" width="240" height="56" rx="8" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.5"/>
+<text x="174" y="671" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#2C2C2C">Top of the tower</text>
+<text x="174" y="691" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">Victory, see your run summary</text></g>
+<path d="M 294 680 L 500 680 L 500 92 L 300 92" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+<text x="257" y="734" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">↻ Climb again with a new seed = a new tower</text>
 </svg>

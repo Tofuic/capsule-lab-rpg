@@ -30,14 +30,15 @@ export const FLOWS = {
   game: {
     title: 'How a tower climb plays',
     legend: [['gray', 'Floor'], ['amber', 'Your choice'], ['teal', 'Battle'], ['coral', 'Run over']],
-    loop: 'Climb again. Between floors: tower map, tap Climb',
+    loop: 'Climb again with a new seed = a new tower',
     nodes: [
       ['gray', 'F1 · Capsule Lab', 'Tap a capsule, choose a partner'],
       ['teal', 'F2 · Battle', 'Mite, Moth or Slug (random)', ['coral', 'Partner worn out', 'Defeat, run ends']],
-      ['amber', 'Treasure', 'Learn a skill or take chips'],
-      ['amber', 'F3 · Vending machine', 'Buy items, gear or a skill'],
-      ['amber', 'F4 · Rest pod', 'Restore HP and MP'],
-      ['teal', 'F5 · Final battle', 'Capsule Golem boss', ['coral', 'Partner worn out', 'Defeat, run ends']],
+      ['gray', 'Tower map', 'Seeded: 3 columns, F3 to F10'],
+      ['amber', 'Pick a linked room above', '2-3 choices per floor'],
+      ['teal', 'Battle, Treasure, Shop, Rest', 'Win = level up + reward', ['coral', 'Partner worn out', 'Defeat, run ends'], { to: 2, label: 'until F10' }],
+      ['amber', 'F11 · Summit rest pod', 'All routes merge, full heal'],
+      ['teal', 'F12 · Final battle', 'Capsule Golem boss', ['coral', 'Partner worn out', 'Defeat, run ends']],
       ['gray', 'Top of the tower', 'Victory, see your run summary'],
     ],
   },
@@ -62,7 +63,9 @@ const H = 56, GAP = 28, TOP = 64, SIDE_W = 150;
 export function renderFlow(flow, themed) {
   const n = flow.nodes.length;
   const hasSide = flow.nodes.some((x) => x[3]);
-  const VW = hasSide ? 480 : 380, X = hasSide ? 20 : 60, W = hasSide ? 240 : 260, CX = X + W / 2;
+  const hasBack = flow.nodes.some((x) => x[4]);
+  const pad = hasBack ? 34 : 0;
+  const VW = (hasSide ? 480 : 380) + pad, X = (hasSide ? 20 : 60) + pad, W = hasSide ? 240 : 260, CX = X + W / 2;
   const SX = X + W + 36;
   const bottom = TOP + n * H + (n - 1) * GAP;
   const height = bottom + 56;
@@ -102,6 +105,13 @@ export function renderFlow(flow, themed) {
       out.push(`<text x="${SX + SIDE_W / 2}" y="${y + 38}" text-anchor="middle" dominant-baseline="central" ${txt('ts', ssc)}>${esc(ss)}</text></g>`);
       out.push(`<line x1="${X + W + 2}" y1="${y + H / 2}" x2="${SX - 4}" y2="${y + H / 2}" ${line} marker-end="url(#arrow)"/>`);
       out.push(`<text x="${X + W + 18}" y="${y + H / 2 - 9}" text-anchor="middle" dominant-baseline="central" ${txt('ts', '#5E5E5E')}>${esc(edge)}</text>`);
+    }
+    const back = flow.nodes[i][4];
+    if (back) {
+      // loop arrow up the left gutter: from this box back to an earlier one
+      const yTo = TOP + back.to * (H + GAP) + H / 2, yFrom = y + H / 2, gx = X - 18;
+      out.push(`<path d="M ${X} ${yFrom} L ${gx} ${yFrom} L ${gx} ${yTo} L ${X - 6} ${yTo}" ${line} marker-end="url(#arrow)"/>`);
+      out.push(`<text x="${gx - 8}" y="${(yFrom + yTo) / 2}" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 ${gx - 8} ${(yFrom + yTo) / 2})" ${txt('ts', '#5E5E5E')}>${esc(back.label)}</text>`);
     }
     if (i < n - 1) out.push(`<line x1="${CX}" y1="${y + H + 2}" x2="${CX}" y2="${y + H + GAP - 4}" ${line} marker-end="url(#arrow)"/>`);
   });
