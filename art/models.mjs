@@ -186,6 +186,78 @@ export const MODELS = {
     ];
   },
 
+  /** Tier-2 Leaf foe: a domed beetle with a mossy shell, bramble horn and six stubby legs. */
+  brambleBeetle(t, { down = false } = {}) {
+    const [bx, by] = breathe(t, down ? 0 : 0.03);
+    const y = down ? 0.2 : 0.34 + Math.abs(Math.sin(t * TAU)) * 0.02;
+    const sq = down ? 0.7 : 1;
+    const nod = down ? 0.4 : Math.sin(t * TAU) * 0.08;
+    return [
+      ...[-1, 1].flatMap((sx) => [-0.2, 0, 0.2].map((z) => (
+        { shape: 'cyl', pos: [sx * 0.34, y * 0.4, z], rot: [0, 0, sx * (down ? 1.3 : 0.7)], scale: [0.035, y * 0.5 + 0.04, 0.035], color: '#2f3a24' }))),
+      { shape: 'sphere', pos: [0, y, -0.05], scale: [0.44 * bx, 0.3 * by * sq, 0.46], color: '#4f8a3c' },
+      { shape: 'box', pos: [0, y + 0.22 * sq, -0.05], scale: [0.015, 0.06 * sq, 0.4], color: '#2f5a26', mat: 'unlit' },
+      ...[[-0.2, 0.2, -0.2], [0.18, 0.24, 0.0], [-0.1, 0.26, 0.08], [0.22, 0.16, -0.28]].map(([x, h, z]) => (
+        { shape: 'lowsphere', pos: [x, y + h * sq, z], scale: [0.09, 0.05, 0.09], color: '#8fbf5a' })),
+      { shape: 'sphere', pos: [0, y - 0.02, 0.36], scale: [0.2, 0.16 * sq, 0.16], color: '#3a4a2c' },
+      { shape: 'cone', pos: [0, y + 0.12 * sq, 0.5], rot: [1.1 + nod, 0, 0], scale: [0.07, 0.26, 0.07], color: '#7a5a34' },
+      ...[-1, 1].map((sx) => ({ shape: 'cone', pos: [sx * 0.06, y + 0.18 * sq, 0.52], rot: [1.3 + nod, 0, -sx * 0.6], scale: [0.03, 0.1, 0.03], color: '#c7d96a' })),
+      ...eyes({ x: 0.1, y: y + 0.02 * sq, z: 0.49, size: 0.05, closed: down, tilt: 0.3 }),
+      ...(down ? dizzy(t, 0.6) : []),
+    ];
+  },
+
+  /** Tier-2 Ember foe: a striped wasp with kiln-glow wings and a glowing stinger. */
+  kilnWasp(t, { down = false } = {}) {
+    const flap = down ? -0.3 : Math.sin(t * TAU * 3) * 0.5;
+    const y = down ? 0.25 : 0.7 + Math.sin(t * TAU) * 0.06;
+    return [
+      ...[-1, 1].flatMap((sx) => [
+        { shape: 'sphere', pos: [sx * 0.26, y + 0.2, -0.08], rot: [0, sx * 0.4, sx * (0.6 + flap)], scale: [0.26, 0.02, 0.12], color: '#ffe9b0', mat: 'gloss' },
+        { shape: 'sphere', pos: [sx * 0.22, y + 0.12, -0.14], rot: [0, sx * 0.4, sx * (0.9 + flap)], scale: [0.18, 0.02, 0.09], color: '#ffc46a', mat: 'gloss' },
+      ]),
+      { shape: 'sphere', pos: [0, y - 0.08, -0.22], rot: [0.5, 0, 0], scale: [0.16, 0.16, 0.24], color: '#e8a23a' },
+      { shape: 'cyl', pos: [0, y - 0.08, -0.2], rot: [0.5 + Math.PI / 2, 0, 0], scale: [0.165, 0.03, 0.165], color: '#3b2c1c' },
+      { shape: 'cyl', pos: [0, y - 0.16, -0.32], rot: [0.5 + Math.PI / 2, 0, 0], scale: [0.12, 0.03, 0.12], color: '#3b2c1c' },
+      { shape: 'cone', pos: [0, y - 0.26, -0.4], rot: [Math.PI - 0.6, 0, 0], scale: [0.05, 0.14, 0.05], color: '#ff6a2d', mat: 'unlit' },
+      { shape: 'sphere', pos: [0, y + 0.02, 0.02], scale: [0.13, 0.12, 0.13], color: '#3b2c1c' },
+      { shape: 'sphere', pos: [0, y + 0.1, 0.18], scale: [0.15, 0.14, 0.13], color: '#e8a23a' },
+      ...[-1, 1].flatMap((sx) => [
+        { shape: 'cyl', pos: [sx * 0.06, y + 0.3, 0.2], rot: [0.4, 0, -sx * 0.5], scale: [0.012, 0.1, 0.012], color: '#3b2c1c' },
+        { shape: 'cyl', pos: [sx * 0.08, y - 0.12, 0.06], rot: [0.3, 0, sx * 0.4], scale: [0.015, 0.12, 0.015], color: '#3b2c1c' },
+      ]),
+      ...eyes({ x: 0.07, y: y + 0.13, z: 0.29, size: 0.045, closed: down, tilt: 0.4 }),
+      ...(down ? dizzy(t, 0.5) : []),
+    ];
+  },
+
+  /** Tier-2 Tide foe: a wide reef crab with one big claw and barnacle bumps. */
+  reefCrab(t, { down = false } = {}) {
+    const [bx, by] = breathe(t, down ? 0 : 0.03);
+    const y = down ? 0.16 : 0.3;
+    const snap = down ? 0.1 : 0.25 + Math.max(0, Math.sin(t * TAU)) * 0.35;
+    const shell = '#d8604f', dark = '#a8443a';
+    return [
+      ...[-1, 1].flatMap((sx) => [-0.14, 0.02, 0.18].map((z) => (
+        { shape: 'cyl', pos: [sx * 0.42, y * 0.5, z], rot: [0, 0, sx * (down ? 1.4 : 0.9)], scale: [0.03, y * 0.6 + 0.05, 0.03], color: dark }))),
+      { shape: 'sphere', pos: [0, y, 0], scale: [0.48 * bx, 0.2 * by, 0.34], color: shell },
+      ...[[-0.2, -0.1], [0.15, -0.16], [0.28, 0.02]].map(([x, z]) => ({ shape: 'lowsphere', pos: [x, y + 0.15, z], scale: [0.06, 0.04, 0.06], color: '#e8dcc4' })),
+      // big claw (right), small claw (left)
+      { shape: 'cyl', pos: [0.44, y + 0.06, 0.24], rot: [0, 0, -0.9], scale: [0.04, 0.12, 0.04], color: dark },
+      { shape: 'sphere', pos: [0.52, y + 0.12, 0.38], scale: [0.16, 0.12, 0.14], color: shell },
+      { shape: 'sphere', pos: [0.56, y + 0.12 + snap * 0.12, 0.5], rot: [-snap, 0, 0], scale: [0.09, 0.04, 0.1], color: shell },
+      { shape: 'sphere', pos: [-0.42, y + 0.04, 0.28], scale: [0.08, 0.06, 0.08], color: shell },
+      ...[-1, 1].flatMap((sx) => down
+        ? [{ shape: 'sphere', pos: [sx * 0.1, y + 0.14, 0.3], scale: [0.05, 0.012, 0.02], color: INK, mat: 'unlit' }]
+        : [
+          { shape: 'cyl', pos: [sx * 0.1, y + 0.2, 0.24], scale: [0.02, 0.08, 0.02], color: dark },
+          { shape: 'sphere', pos: [sx * 0.1, y + 0.3, 0.26], scale: 0.055, color: '#ffffff' },
+          { shape: 'sphere', pos: [sx * 0.1, y + 0.3, 0.3], scale: 0.03, color: INK, mat: 'gloss' },
+        ]),
+      ...(down ? dizzy(t, 0.5) : []),
+    ];
+  },
+
   /** Boss: a hulking golem built from giant capsules, with a glowing core. */
   capsuleGolem(t, { down = false } = {}) {
     const [bx, by] = breathe(t, down ? 0 : 0.025);

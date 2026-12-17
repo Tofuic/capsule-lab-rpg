@@ -3,43 +3,94 @@ import { CREATURES, CREATURE_IDS } from '../src/data/creatures';
 import { ENEMIES } from '../src/data/enemies';
 import { ITEMS } from '../src/data/items';
 import { MAX_SKILLS, SKILLS } from '../src/data/skills';
-import { FLOORS } from '../src/data/tower';
+import { ROOM_ICON, TOWER, type RoomKind } from '../src/data/tower';
 import { BUFF_TURNS, GUARD_MP, MP_REGEN, PERMANENT, calcDamage, effectiveness } from '../src/logic/battle';
+import { generateMap, isValid, mapStats, routeMins, type Room } from '../src/logic/map';
 import {
-  buy, canBuy, canUseSkill, climb, endBattle, guard, leaveRest, leaveShop, newRun, pickPartner, rest, rollOffers, takeChips,
-  takeSkill, useItem, useSkill, type RunState,
+  buy, canBuy, canTakeLoot, canUseSkill, endBattle, enemiesFor, enterRoom, goTo, guard, leaveRest, leaveShop, newRun, nextRooms,
+  pickPartner, rest, rollOffers, takeChips, takeLoot, useItem, useSkill, type RunState,
 } from '../src/logic/run';
-import { autoClimb, fight } from './sim';
+import { BARE, SMART, autoClimb, fight } from './sim';
 import { parse, serialize } from '../src/logic/save';
 
-/** Plays the test tower start to finish with a fixed set of choices. */
-function playThrough(seed: number, pick: 'skill' | 'chips' = 'skill'): RunState {
-  const s = newRun(seed);
-  pickPartner(s, 'driplet');
-  climb(s); // F2 battle
-  fight(s);
-  endBattle(s);
-  if (pick === 'skill') takeSkill(s, s.reward!.offers[0]); else takeChips(s);
-  climb(s); // F3 shop
-  buy(s, 0);
-  leaveShop(s);
-  climb(s); // F4 rest
-  rest(s);
-  leaveRest(s);
-  climb(s); // F5 boss
-  fight(s);
-  endBattle(s);
-  return s;
+/** Climb to the first linked room above. */
+const climb = (s: RunState) => { const n = nextRooms(s)[0]; if (n) goTo(s, n.id); };
+/** Test shortcut: drop the run into a room of the given kind (first one in the map) and enter it. */
+function enter(s: RunState, kind: RoomKind, floor?: number): Room {
+  const rm = s.map.find((r) => r.kind === kind && (floor === undefined || r.floor === floor));
+  if (!rm) throw new Error(`no ${kind} room`);
+  s.room = rm.id; s.floor = rm.floor;
+  enterRoom(s);
+  return rm;
 }
+/** Seed whose map has a room of this kind. */
+const seedWith = (kind: RoomKind) => { for (let i = 1; ; i++) if (generateMap(i).some((r) => r.kind === kind && r.floor <= TOWER.branchTo)) return i; };
 
-describe('tower data', () => {
-  it('test tower is pick, battle, shop, rest, final battle', () => {
-    expect(FLOORS.map((f) => f.kind)).toEqual(['pick', 'battle', 'shop', 'rest', 'boss']);
+const SEEDS = Array.from({ length: 1000 }, (_, i) => (i + 1) * 2654435761 | 0);
+
+describe('tower map', () => {
+  it('has 12 floors: pick, battle, branching F3-F10, summit rest, boss', () => {
+    const m = generateMap(42);
+    const kinds = (f: number) => m.filter((r) => r.floor === f).map((r) => r.kind);
+    expect(Math.max(...m.map((r) => r.floor))).toBe(TOWER.floors - 1);
+    expect(kinds(0)).toEqual(['pick']);
+    expect(kinds(1)).toEqual(['battle']);
+    expect(kinds(10)).toEqual(['rest']);
+    expect(kinds(11)).toEqual(['boss']);
   });
-  it('floor 2 offers one foe of each element; floor 5 is the Capsule Golem', () => {
-    const f2 = FLOORS[1], f5 = FLOORS[4];
-    expect(f2.kind === 'battle' && f2.enemies.map((e) => ENEMIES[e].element).sort()).toEqual(['ember', 'leaf', 'tide']);
-    expect(f5.kind === 'boss' && f5.enemies).toEqual(['capsuleGolem']);
+  it('is deterministic per seed and varies across seeds', () => {
+    expect(generateMap(7)).toEqual(generateMap(7));
+    const shapes = new Set(SEEDS.slice(0, 50).map((sd) => JSON.stringify(generateMap(sd).map((r) => [r.lane, r.kind]))));
+    expect(shapes.size).toBeGreaterThan(45);
+  });
+  it('holds every rule over 1,000 seeds without the safe fallback', () => {
+    const before = mapStats.fallbacks;
+    for (const sd of SEEDS) {
+      const m = generateMap(sd);
+      expect(isValid(m)).toBe(true);
+      const mins = routeMins(m);
+      expect(mins.battles).toBeGreaterThanOrEqual(TOWER.minBattlesPerRoute);
+      expect(mins.shops).toBeGreaterThanOrEqual(TOWER.minShopsPerRoute);
+      for (let f = TOWER.branchFrom; f <= TOWER.branchTo; f++) {
+        const row = m.filter((r) => r.floor === f);
+        expect(row.length).toBeGreaterThanOrEqual(TOWER.minRoomsPerFloor);
+        for (const k of TOWER.bans[f] ?? []) expect(row.map((r) => r.kind)).not.toContain(k);
+      }
+      for (const r of m) {
+        // links go one floor up to a neighbouring lane; every room but the boss leads on; every room above F1 is reachable
+        if (r.kind !== 'boss') expect(r.next.length).toBeGreaterThan(0);
+        for (const n of r.next) {
+          expect(m[n].floor).toBe(r.floor + 1);
+          if (r.floor >= TOWER.branchFrom && m[n].floor <= TOWER.branchTo) expect(Math.abs(m[n].lane - r.lane)).toBeLessThanOrEqual(1);
+          if (r.kind !== 'battle' && r.floor >= TOWER.branchFrom && m[n].floor <= TOWER.branchTo) expect(m[n].kind).not.toBe(r.kind);
+        }
+        if (r.floor > 0) expect(m.some((p) => p.next.includes(r.id))).toBe(true);
+      }
+      // no two links between the same pair of floors cross
+      for (let f = TOWER.branchFrom; f < TOWER.branchTo; f++) {
+        const es = m.filter((r) => r.floor === f).flatMap((r) => r.next.map((n) => [r.lane, m[n].lane]));
+        for (const a of es) for (const b of es) expect((a[0] < b[0] && a[1] > b[1])).toBe(false);
+      }
+    }
+    expect(mapStats.fallbacks).toBe(before);
+  });
+  it('room mix is roughly the table odds', () => {
+    const n: Record<string, number> = {};
+    let tot = 0;
+    for (const sd of SEEDS) for (const r of generateMap(sd)) if (r.floor >= TOWER.branchFrom && r.floor <= TOWER.branchTo) { n[r.kind] = (n[r.kind] ?? 0) + 1; tot++; }
+    expect(n.battle / tot).toBeGreaterThan(0.45);
+    for (const k of ['treasure', 'shop', 'rest']) expect(n[k] / tot).toBeGreaterThan(0.05);
+  });
+  it('foes get tougher above F6; the boss is the Capsule Golem', () => {
+    expect(enemiesFor(1, false).map((e) => ENEMIES[e].element).sort()).toEqual(['ember', 'leaf', 'tide']);
+    const t2 = enemiesFor(7, false);
+    expect(t2.map((e) => ENEMIES[e].element).sort()).toEqual(['ember', 'leaf', 'tide']);
+    const power = (ids: (keyof typeof ENEMIES)[]) => ids.reduce((t, e) => t + ENEMIES[e].hp + ENEMIES[e].atk + ENEMIES[e].def, 0);
+    expect(power(t2)).toBeGreaterThan(power(enemiesFor(1, false)) * 1.15);
+    expect(enemiesFor(11, true)).toEqual(['capsuleGolem']);
+  });
+  it('every room kind has an icon', () => {
+    for (const r of generateMap(3)) expect(ROOM_ICON[r.kind]).toBeTruthy();
   });
   it('signature skills name a real creature', () => {
     for (const sk of Object.values(SKILLS)) if ('only' in sk) expect(CREATURE_IDS).toContain(sk.only);
@@ -49,6 +100,19 @@ describe('tower data', () => {
       expect(c.skills.some((k) => SKILLS[k].mp === 0)).toBe(true);
       expect(c.skills.every((k) => SKILLS[k].mp <= c.mp)).toBe(true);
     }
+  });
+});
+
+describe('climbing', () => {
+  it('only linked rooms on the floor above can be entered', () => {
+    const s = newRun(5); pickPartner(s, 'mossling');
+    climb(s); fight(s); endBattle(s); takeChips(s);
+    const opts = nextRooms(s).map((r) => r.id);
+    const other = s.map.find((r) => !opts.includes(r.id) && r.floor > s.floor)!;
+    goTo(s, other.id);
+    expect(s.phase).toBe('map');
+    goTo(s, opts[opts.length - 1]);
+    expect(s.floor).toBe(TOWER.branchFrom);
   });
 });
 
@@ -175,7 +239,7 @@ describe('floor 2: battle', () => {
 describe('boss', () => {
   it('enrages once below half HP, permanently', () => {
     const s = newRun(5); pickPartner(s, 'emberpup');
-    s.floor = 3; s.phase = 'map'; climb(s);
+    enter(s, 'boss');
     const b = s.battle!;
     expect(b.enemy).toBe('capsuleGolem');
     s.partner!.hp = s.partner!.maxHp = 999;
@@ -184,21 +248,24 @@ describe('boss', () => {
     expect(b.enraged).toBe(true);
     expect(b.foeBuffs.atk).toEqual({ stage: 1, turns: PERMANENT });
   });
-  it('balance: shop + rest pod make the boss winnable; skipping them loses', () => {
+  it('balance: a sensible climb wins at least half the time per partner; skipping shops/rests and only fighting rarely wins', () => {
     for (const id of CREATURE_IDS) {
-      let helped = 0, bare = 0;
-      for (let i = 1; i <= 100; i++) { if (autoClimb(i * 7919, id).won) helped++; if (autoClimb(i * 7919, id, false, false).won) bare++; }
-      expect(helped).toBeGreaterThanOrEqual(50);
-      expect(bare).toBeLessThan(20);
+      let smart = 0, bare = 0;
+      for (let i = 1; i <= 200; i++) { if (autoClimb(i * 7919, id, SMART).won) smart++; if (autoClimb(i * 7919, id, BARE).won) bare++; }
+      expect(smart).toBeGreaterThanOrEqual(100);
+      expect(bare).toBeLessThan(40);
     }
   });
 });
 
-describe('floor 3: vending machine', () => {
-  const atShop = () => { const s = newRun(3); pickPartner(s, 'emberpup'); climb(s); fight(s); endBattle(s); takeChips(s); climb(s); return s; };
+describe('vending machine', () => {
+  const atShop = () => { const s = newRun(3); pickPartner(s, 'emberpup'); s.chips = 60; enter(s, 'shop'); return s; };
+  it('stocks both drinks, one gear piece and one skill disc', () => {
+    const s = atShop();
+    expect(s.shop!.map((x) => x.kind === 'item' ? ITEMS[x.id as keyof typeof ITEMS].kind : 'skill')).toEqual(['heal', 'mp', 'gear', 'skill']);
+  });
   it('buying spends chips and stocks the bag', () => {
     const s = atShop();
-    expect(s.phase).toBe('shop');
     const before = s.chips;
     buy(s, 0);
     expect(s.chips).toBe(before - ITEMS.berryTonic.price);
@@ -207,9 +274,9 @@ describe('floor 3: vending machine', () => {
   });
   it('gear raises stats right away', () => {
     const s = atShop();
-    const atk = s.partner!.atk;
+    const { atk, def } = s.partner!;
     buy(s, 2);
-    expect(s.partner!.atk).toBe(atk + ITEMS.powerBand.amount);
+    expect(s.partner!.atk + s.partner!.def).toBe(atk + def + 3);
   });
   it('cannot buy without enough chips', () => {
     const s = atShop();
@@ -225,30 +292,80 @@ describe('floor 3: vending machine', () => {
   });
 });
 
-describe('floor 4: rest pod', () => {
-  it('restores HP and MP to full, once', () => {
-    const s = newRun(5);
-    pickPartner(s, 'driplet');
-    s.floor = 2; s.phase = 'map';
-    climb(s);
-    expect(s.phase).toBe('rest');
+describe('treasure crate', () => {
+  const atCrate = () => { const s = newRun(seedWith('treasure')); pickPartner(s, 'driplet'); enter(s, 'treasure'); return s; };
+  it('offers a skill disc, a gear piece and chips; you take one', () => {
+    const s = atCrate();
+    expect(s.phase).toBe('treasure');
+    expect(s.loot!.skill).toBeTruthy();
+    const chips = s.chips;
+    takeLoot(s, 'chips');
+    expect(s.chips).toBe(chips + 40);
+    expect(s.phase).toBe('map');
+    takeLoot(s, 'gear');
+    expect(s.gear).toHaveLength(0);
+  });
+  it('the skill disc is learned; the gear is worn', () => {
+    const a = atCrate(), sk = a.loot!.skill!;
+    takeLoot(a, 'skill');
+    expect(a.partner!.skills).toContain(sk);
+    const b = atCrate(), g = b.loot!.gear;
+    takeLoot(b, 'gear');
+    expect(b.gear).toEqual([g]);
+  });
+  it('the disc cannot be taken with a full skill list', () => {
+    const s = atCrate();
+    s.partner!.skills = ['bump', 'splashJab', 'focusJab', 'patchUp'];
+    expect(canTakeLoot(s, 'skill')).toBe(false);
+  });
+});
+
+describe('rest pods', () => {
+  it('map pods restore half HP and all MP, once', () => {
+    const s = newRun(seedWith('rest')); pickPartner(s, 'driplet');
+    const rm = s.map.find((r) => r.kind === 'rest' && r.floor <= TOWER.branchTo)!;
+    s.room = rm.id; s.floor = rm.floor; enterRoom(s);
+    s.partner!.hp = 3; s.partner!.mp = 0;
+    rest(s);
+    expect(s.partner!.hp).toBe(3 + Math.ceil(s.partner!.maxHp / 2));
+    expect(s.partner!.mp).toBe(s.partner!.maxMp);
+    rest(s);
+    expect(s.partner!.hp).toBe(3 + Math.ceil(s.partner!.maxHp / 2));
+    leaveRest(s);
+    expect(s.phase).toBe('map');
+  });
+  it('the summit pod on F11 restores everything', () => {
+    const s = newRun(5); pickPartner(s, 'driplet');
+    enter(s, 'rest', 10);
     s.partner!.hp = 3; s.partner!.mp = 0;
     rest(s);
     expect(s.partner!.hp).toBe(s.partner!.maxHp);
     expect(s.partner!.mp).toBe(s.partner!.maxMp);
-    expect(s.rested).toBe(true);
+  });
+});
+
+describe('level up', () => {
+  it('each battle win raises HP, MP, ATK and DEF', () => {
+    const s = newRun(7); pickPartner(s, 'mossling');
+    const p0 = { ...s.partner! };
+    climb(s); fight(s); endBattle(s);
+    expect(s.level).toBe(2);
+    expect(s.partner!.maxHp).toBe(p0.maxHp + 4);
+    expect(s.partner!.maxMp).toBe(p0.maxMp + 1);
+    expect(s.partner!.atk).toBe(p0.atk + 1);
+    expect(s.partner!.def).toBe(p0.def + 1);
   });
 });
 
 describe('full climb', () => {
-  it('reaches the top and wins', () => {
-    const s = playThrough(4);
-    expect(s.phase).toBe('victory');
-    expect(s.floor).toBe(FLOORS.length - 1);
-    expect(s.partner!.skills).toHaveLength(3);
+  it('reaches the top of the 12-floor tower and wins', () => {
+    const r = autoClimb(7919, 'mossling');
+    expect(r.s.phase).toBe('victory');
+    expect(r.s.floor).toBe(TOWER.floors - 1);
+    expect(r.s.level).toBeGreaterThan(3);
   });
   it('is deterministic for the same seed', () => {
-    expect(serialize(playThrough(9))).toBe(serialize(playThrough(9)));
+    expect(serialize(autoClimb(9, 'driplet').s)).toBe(serialize(autoClimb(9, 'driplet').s));
   });
 });
 
@@ -267,6 +384,10 @@ describe('battle math', () => {
 });
 
 describe('save', () => {
+  it('round-trips a run at a treasure crate', () => {
+    const s = newRun(seedWith('treasure')); pickPartner(s, 'emberpup'); enter(s, 'treasure');
+    expect(parse(serialize(s))).toEqual(s);
+  });
   it('round-trips a run mid-climb', () => {
     const s = newRun(11);
     pickPartner(s, 'mossling');
@@ -276,12 +397,16 @@ describe('save', () => {
   it('rejects old lab saves, bad versions and corrupt data', () => {
     expect(parse('{"v":1,"starter":"mossling","wins":0,"losses":0}')).toBeNull();
     expect(parse('{"v":99}')).toBeNull();
+    expect(parse('{"v":3,"run":{}}')).toBeNull();
     expect(parse('not json')).toBeNull();
     const s = newRun(1);
     pickPartner(s, 'mossling');
     const bad = JSON.parse(serialize(s));
     bad.run.partner.id = 'nobody';
     expect(parse(JSON.stringify(bad))).toBeNull();
+    const badMap = JSON.parse(serialize(s));
+    badMap.run.map[0].next = [999];
+    expect(parse(JSON.stringify(badMap))).toBeNull();
   });
 });
 

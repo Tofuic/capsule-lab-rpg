@@ -35,4 +35,7 @@ button.small { flex: 0 0 auto; min-height: 34px; font-size: 13px; padding: 6px 1
 button.slot { flex: 1 1 22%; min-height: 46px; font-size: 14px; padding: 6px; }
 button.sel { outline: 3px solid #ffd34d; }
 button.heal { background: #b5487a; }
+button.room-battle { background: #d0574a; } button.room-treasure { background: #c08a22; } button.room-shop { background: #4f8fd0; }
+button.room-rest { background: #2f9a75; } button.room-boss { background: #8a4fd0; }
+button[class*="room-"] { flex: 1 1 28%; font-size: 15px; padding: 8px 4px; }
 button:disabled { opacity: 0.4; }

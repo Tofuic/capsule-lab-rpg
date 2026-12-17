@@ -22,6 +22,16 @@ export const ENEMY_MOVES = {
   slam: { name: 'Slam', kind: 'attack', power: 10, element: null, intent: 'Slam' },
   charge: { name: 'Charge', kind: 'wind', power: 0, element: null, intent: 'Charging up...' },
   megaSlam: { name: 'Mega Slam', kind: 'attack', power: 22, element: null, intent: 'MEGA SLAM! Guard!' },
+  // tier 2
+  hornRam: { name: 'Horn Ram', kind: 'attack', power: 10, element: null, intent: 'Horn Ram' },
+  shellUp: { name: 'Shell Up', kind: 'buff', power: 0, element: null, buff: { stat: 'def', stages: 1 }, intent: 'Shell Up (DEF up)' },
+  briarCrush: { name: 'Briar Crush', kind: 'attack', power: 15, element: 'leaf', intent: 'Briar Crush (big)' },
+  sting: { name: 'Sting', kind: 'attack', power: 8, element: null, intent: 'Sting' },
+  hover: { name: 'Hover', kind: 'wind', power: 0, element: null, intent: 'Hovering high...' },
+  blazeDive: { name: 'Blaze Dive', kind: 'attack', power: 20, element: 'ember', intent: 'BLAZE DIVE! Guard!' },
+  pinch: { name: 'Pinch', kind: 'attack', power: 9, element: null, intent: 'Pinch' },
+  clamp: { name: 'Clamp', kind: 'buff', power: 0, element: null, buff: { stat: 'atk', stages: 1 }, intent: 'Clamp (ATK up)' },
+  surfSmash: { name: 'Surf Smash', kind: 'attack', power: 14, element: 'tide', intent: 'Surf Smash (big)' },
 } satisfies Record<string, EnemyMove>;
 export type EnemyMoveId = keyof typeof ENEMY_MOVES;
 
@@ -51,7 +61,13 @@ export const ENEMIES = {
     ai: { kind: 'random', weights: [['flutter', 60], ['scorch', 40]] } },
   puddleSlug: { name: 'Puddle Slug', element: 'tide', hp: 40, atk: 8, def: 10, chips: 40, color: '#4f9fd8', size: 0.9,
     ai: { kind: 'cycle', seq: ['slap', 'slap', 'harden'] } },
-  capsuleGolem: { name: 'Capsule Golem', element: null, hp: 90, atk: 9, def: 8, chips: 0, color: '#8a93a8', size: 1.1,
+  brambleBeetle: { name: 'Bramble Beetle', element: 'leaf', hp: 48, atk: 11, def: 13, chips: 50, color: '#4f8a3c', size: 0.95,
+    ai: { kind: 'cycle', seq: ['hornRam', 'shellUp', 'hornRam', 'briarCrush'] } },
+  kilnWasp: { name: 'Kiln Wasp', element: 'ember', hp: 38, atk: 12, def: 10, chips: 50, color: '#e8a23a', size: 0.9,
+    ai: { kind: 'cycle', seq: ['sting', 'sting', 'hover', 'blazeDive'] } },
+  reefCrab: { name: 'Reef Crab', element: 'tide', hp: 46, atk: 11, def: 12, chips: 50, color: '#d8604f', size: 0.95,
+    ai: { kind: 'random', weights: [['pinch', 50], ['clamp', 20], ['surfSmash', 30]] } },
+  capsuleGolem: { name: 'Capsule Golem', element: null, hp: 150, atk: 16, def: 13, chips: 0, color: '#8a93a8', size: 1.1,
     ai: { kind: 'cycle', seq: ['slam', 'slam', 'charge', 'megaSlam'] }, enrage: { belowPct: 0.5, stat: 'atk', stages: 1 } },
 } satisfies Record<string, Enemy>;
 export type EnemyId = keyof typeof ENEMIES;

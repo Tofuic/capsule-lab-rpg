@@ -4,12 +4,14 @@ import { CREATURES, CREATURE_IDS, ELEMENT_LABEL, type CreatureId } from './data/
 import { ITEMS, type ItemId } from './data/items';
 import { SKILLS, type SkillId } from './data/skills';
 import { GUARD_MP, MP_REGEN, intentLabel, skillLabel } from './logic/battle';
+import { ROOM_ICON, ROOM_LABEL } from './data/tower';
 import {
-  TICK_HZ, buy, guard, canBuy, canLearn, canUseSkill, climb, endBattle, floorTitle, itemCount, leaveRest, leaveShop, newRun,
-  pickPartner, rest, slotLabel, takeChips, takeSkill, toggleBag, update, useItem, useSkill, type RunState,
+  TICK_HZ, buy, guard, canBuy, canLearn, canTakeLoot, canUseSkill, currentRoom, endBattle, goTo, itemCount, leaveRest, leaveShop,
+  newRun, nextRooms, pickPartner, rest, roomTitle, slotLabel, summitPod, takeChips, takeLoot, takeSkill, toggleBag, update, useItem,
+  useSkill, type RunState,
 } from './logic/run';
 import { load, store } from './logic/save';
-import { CAPSULE_SPOTS, SHOP_SLOTS, VIEW_H, VIEW_W, drawBattle, drawEnd, drawMap, drawPick, drawRest, drawReward, drawShop } from './ui/draw';
+import { CAPSULE_SPOTS, MAP_HIT_R, SHOP_SLOTS, VIEW_H, VIEW_W, roomPos, drawBattle, drawEnd, drawMap, drawPick, drawRest, drawReward, drawShop } from './ui/draw';
 import { loadSprites } from './ui/sprites';
 
 registerSW({ immediate: true });
@@ -50,6 +52,9 @@ canvas.addEventListener('pointerdown', (e) => {
   if (state.phase === 'pick') {
     const hit = CAPSULE_SPOTS.find((p) => Math.abs(p.x - x) < 34 && Math.abs(p.y - y) < 44);
     if (hit) pickSel = hit.id;
+  } else if (state.phase === 'map') {
+    const hit = nextRooms(state).find((rm) => { const p = roomPos(rm); return Math.hypot(p.x - x, p.y - y) < MAP_HIT_R; });
+    if (hit) { goTo(state, hit.id); shopSel = null; }
   } else if (state.phase === 'shop') {
     const i = SHOP_SLOTS.findIndex((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
     if (i >= 0) shopSel = i;
@@ -63,7 +68,7 @@ function setPanel(html: string, rows: Btn[][]) {
   const s = state, p = s.partner;
   const hud = p
     ? `<div class="hud"><span>❤ ${p.hp}/${p.maxHp}</span><span>✦ ${p.mp}/${p.maxMp} MP</span><span>◆ ${s.chips}</span>${s.phase === 'victory' || s.phase === 'defeat' ? '' : '<button class="small" data-reset>Give up</button>'}</div>`
-    : `<div class="hud"><span>${floorTitle(s.floor)}</span></div>`;
+    : `<div class="hud"><span>${roomTitle(currentRoom(s))}</span></div>`;
   const key = hud + html + JSON.stringify(rows.map((r) => r.map((b) => [b.label, b.cls, b.off])));
   if (key === panelKey) return;
   panelKey = key;
@@ -114,9 +119,11 @@ function syncPanel() {
       return;
     }
     case 'map': {
-      const nxt = s.floor + 1;
-      setPanel(box(`${esc(s.msg)}<div class="stats">Next: ${floorTitle(nxt)}</div>`),
-        [[{ label: `Climb to floor ${nxt + 1} ▲`, cls: 'yes', act: () => { climb(s); shopSel = null; } }]]);
+      const here = currentRoom(s), opts = nextRooms(s);
+      const dir = (lane: number) => (opts.length < 2 ? '▲' : lane < here.lane ? '◀' : lane > here.lane ? '▶' : '▲');
+      const p = s.partner!;
+      setPanel(box(`${esc(s.msg)}<div class="stats">Lv ${s.level} · ATK ${p.atk} · DEF ${p.def}${s.gear.length ? ` · Gear: ${s.gear.map((g) => ITEMS[g].name).join(', ')}` : ''}<br>Pick a room on floor ${here.floor + 2}. Tap it on the map or below.</div>`),
+        [opts.map((rm) => ({ label: `${dir(rm.lane)} ${ROOM_ICON[rm.kind]} ${ROOM_LABEL[rm.kind]}`, cls: `yes room-${rm.kind}`, act: () => { goTo(s, rm.id); shopSel = null; } }))]);
       return;
     }
     case 'battle': {
@@ -147,6 +154,20 @@ function syncPanel() {
       setPanel(box(`${esc(s.msg)}<div class="stats">${list}</div>`), rows);
       return;
     }
+    case 'treasure': {
+      const l = s.loot!;
+      const lines = [
+        l.skill ? `<b>${SKILLS[l.skill].name}</b> disc (${SKILLS[l.skill].mp} MP): ${esc(SKILLS[l.skill].desc)}` : 'No skill disc you can learn.',
+        `<b>${ITEMS[l.gear].name}</b>: ${esc(ITEMS[l.gear].desc)}`,
+        `<b>◆ ${l.chips}</b> chips for the vending machines.`,
+      ];
+      setPanel(box(`${esc(s.msg)}<div class="stats">${lines.join('<br>')}</div>`), [[
+        ...(l.skill ? [{ label: `Learn ${SKILLS[l.skill].name}`, cls: skillCls(l.skill), off: !canTakeLoot(s, 'skill'), act: () => takeLoot(s, 'skill') }] : []),
+        { label: `Wear ${ITEMS[l.gear].name}`, cls: 'yes', act: () => takeLoot(s, 'gear') },
+        { label: `Take ◆ ${l.chips}`, cls: 'no', act: () => takeLoot(s, 'chips') },
+      ]]);
+      return;
+    }
     case 'shop': {
       const shop = s.shop!;
       const sel = shopSel !== null ? shop[shopSel] : null;
@@ -167,7 +188,7 @@ function syncPanel() {
     }
     case 'rest':
       setPanel(box(esc(s.msg)), [[
-        ...(s.rested ? [] : [{ label: 'Rest in the pod', cls: 'yes', act: () => rest(s) }]),
+        ...(s.rested ? [] : [{ label: summitPod(s) ? 'Rest (full heal)' : 'Rest (+50% HP, full MP)', cls: 'yes', act: () => rest(s) }]),
         { label: s.rested ? 'Onward' : 'Skip', cls: s.rested ? 'yes' : 'no', act: () => leaveRest(s) },
       ]]);
       return;
@@ -189,7 +210,8 @@ function draw() {
     case 'battle': drawBattle(ctx, s); break;
     case 'shop': drawShop(ctx, s, shopSel); break;
     case 'rest': drawRest(ctx, s); break;
-    case 'reward': drawReward(ctx, s); break;
+    case 'reward':
+    case 'treasure': drawReward(ctx, s); break;
     default: drawEnd(ctx, s);
   }
 }

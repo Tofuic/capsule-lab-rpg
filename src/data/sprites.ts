@@ -25,6 +25,9 @@ export const SPRITES = {
   thistleMite: { file: 'thistle-mite.png', scale: 170, rows: [['idle', -30, {}], ['broken', -30, { down: true }]] },
   cinderMoth: { file: 'cinder-moth.png', scale: 170, rows: [['idle', -30, {}], ['broken', -30, { down: true }]] },
   puddleSlug: { file: 'puddle-slug.png', scale: 170, rows: [['idle', -30, {}], ['broken', -30, { down: true }]] },
+  brambleBeetle: { file: 'bramble-beetle.png', scale: 160, rows: [['idle', -30, {}], ['broken', -30, { down: true }]] },
+  kilnWasp: { file: 'kiln-wasp.png', scale: 160, rows: [['idle', -30, {}], ['broken', -30, { down: true }]] },
+  reefCrab: { file: 'reef-crab.png', scale: 160, rows: [['idle', -30, {}], ['broken', -30, { down: true }]] },
   capsuleGolem: { file: 'capsule-golem.png', scale: 135, rows: [['idle', -30, {}], ['broken', -30, { down: true }]] },
 } satisfies Record<string, SpriteSheet>;
 export type SpriteId = keyof typeof SPRITES;
