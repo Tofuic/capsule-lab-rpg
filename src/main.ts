@@ -16,6 +16,7 @@ registerSW({ immediate: true });
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
 const panel = document.getElementById('panel')!;
+const stage = document.getElementById('stage')!;
 const seed = () => (Date.now() * 2654435761) | 0;
 let state: RunState = load() ?? newRun(seed());
 
@@ -25,7 +26,8 @@ let shopSel: number | null = null;
 
 let scale = 1;
 function resize() {
-  const vw = window.innerWidth, vh = window.innerHeight;
+  // Width comes from the letterboxed column (#stage), not the window, so desktop doesn't stretch.
+  const vw = stage.clientWidth || window.innerWidth, vh = window.innerHeight;
   scale = Math.min((vw - 16) / VIEW_W, (vh * 0.56) / VIEW_H);
   const dpr = window.devicePixelRatio || 1;
   canvas.style.width = `${Math.round(VIEW_W * scale)}px`;
@@ -40,7 +42,8 @@ resize();
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   const r = canvas.getBoundingClientRect();
-  const x = (e.clientX - r.left) / scale, y = (e.clientY - r.top) / scale;
+  // Map from displayed CSS box to logical VIEW_W x VIEW_H (independent of rounding/DPR).
+  const x = ((e.clientX - r.left) * VIEW_W) / r.width, y = ((e.clientY - r.top) * VIEW_H) / r.height;
   if (state.phase === 'pick') {
     const hit = CAPSULE_SPOTS.find((p) => Math.abs(p.x - x) < 34 && Math.abs(p.y - y) < 44);
     if (hit) pickSel = hit.id;

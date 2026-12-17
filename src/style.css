@@ -1,8 +1,11 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: #1d2433; color: #f3efe6;
+html, body { margin: 0; height: 100%; background: #10141d; color: #f3efe6;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-#game { display: flex; flex-direction: column; height: 100dvh;
+/* Portrait lock: column is at most 9:16 of the viewport height, centered; wide screens get letterbox bars.
+   On a portrait phone 100vw < 100dvh*9/16, so it stays full-width exactly as before. */
+#game { display: flex; flex-direction: column; height: 100dvh; width: min(100vw, calc(100dvh * 9 / 16)); margin: 0 auto;
+  background: #1d2433; overflow: hidden;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 #stage { flex: 0 0 auto; display: flex; justify-content: center; padding-top: 8px; }
 #view { display: block; border-radius: 10px; box-shadow: 0 6px 24px #0006; }
