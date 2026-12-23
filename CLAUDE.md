@@ -1,4 +1,4 @@
-# Second Spark (working title; repo and URL stay capsule-lab-rpg) — notes for Claude
+# Awakened Iron (repo and URL stay capsule-lab-rpg) — notes for Claude
 
 - Story: the player is reborn as a tin robot and bolts on parts found during the run. Ohm is a narrator only: no skills, levels or rule effects.
 - Parts go in 4 body slots (`src/data/hero.ts`, `src/data/parts.ts`). A new part needs a slot, a model layer in `art/models.mjs` and a row in `src/data/sprites.ts`.

@@ -1,4 +1,4 @@
-# Second Spark (working title)
+# Awakened Iron
 
 A small roguelike for phones (iPhone Safari first). You used to be human. You wake up on a scrap heap in a robot world, in a body made of tin, with a voice called Ohm in your head. Bolt on the parts you find, fight through twelve rounds, and see what is behind the Grand Gate.
 
