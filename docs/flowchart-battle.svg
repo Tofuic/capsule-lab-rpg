@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="480" viewBox="0 0 480 596" role="img">
-<title>One battle turn</title><desc>Foe shows its next move, then Pick an action, then Your action resolves, then Boss rage check, then Foe does its move, then End of turn</desc>
+<title>One battle turn</title><desc>Foe shows its next move, then Pick an action, then Your action resolves, then Boss overdrive check, then Foe does its move, then End of turn</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
 <rect width="480" height="596" fill="#ffffff"/>
 <text x="240" y="22" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#2C2C2C">One battle turn</text>
@@ -13,37 +13,37 @@
 <text x="346" y="44" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">Battle over</text>
 <g><rect x="20" y="64" width="240" height="56" rx="8" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.5"/>
 <text x="140" y="83" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#2C2C2C">Foe shows its next move</text>
-<text x="140" y="103" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">Intent bubble, e.g. Mega Slam</text></g>
+<text x="140" y="103" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">Bubble, plus a hint from Ohm</text></g>
 <line x1="140" y1="122" x2="140" y2="144" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
 <g><rect x="20" y="148" width="240" height="56" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
 <text x="140" y="167" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#633806">Pick an action</text>
-<text x="140" y="187" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#854F0B">Skill (MP), Bag item, or Guard</text></g>
+<text x="140" y="187" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#854F0B">Part (battery), Toolbox, or Guard</text></g>
 <line x1="140" y1="206" x2="140" y2="228" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
 <g><rect x="20" y="232" width="240" height="56" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
 <text x="140" y="251" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#085041">Your action resolves</text>
-<text x="140" y="271" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#0F6E56">Damage, heal or buff</text></g>
+<text x="140" y="271" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#0F6E56">Damage, repair or buff</text></g>
 <g><rect x="296" y="236" width="150" height="48" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="0.5"/>
 <text x="371" y="252" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#712B13">Foe at 0 HP</text>
-<text x="371" y="270" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#993C1D">Win: chips, reward</text></g>
+<text x="371" y="270" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#993C1D">Win: scrap, reward</text></g>
 <line x1="262" y1="260" x2="292" y2="260" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
 <text x="278" y="251" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">win</text>
 <line x1="140" y1="290" x2="140" y2="312" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
 <g><rect x="20" y="316" width="240" height="56" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
-<text x="140" y="335" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#085041">Boss rage check</text>
+<text x="140" y="335" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#085041">Boss overdrive check</text>
 <text x="140" y="355" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#0F6E56">Below 50% HP: ATK up</text></g>
 <line x1="140" y1="374" x2="140" y2="396" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
 <g><rect x="20" y="400" width="240" height="56" rx="8" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.5"/>
 <text x="140" y="419" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#085041">Foe does its move</text>
 <text x="140" y="439" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#0F6E56">Guard halves the hit</text></g>
 <g><rect x="296" y="404" width="150" height="48" rx="8" fill="#FAECE7" stroke="#993C1D" stroke-width="0.5"/>
-<text x="371" y="420" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#712B13">Partner at 0 HP</text>
-<text x="371" y="438" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#993C1D">Defeat, run ends</text></g>
+<text x="371" y="420" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#712B13">You at 0 HP</text>
+<text x="371" y="438" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#993C1D">Lights out, run ends</text></g>
 <line x1="262" y1="428" x2="292" y2="428" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
 <text x="278" y="419" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">lose</text>
 <line x1="140" y1="458" x2="140" y2="480" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
 <g><rect x="20" y="484" width="240" height="56" rx="8" fill="#EFEFEF" stroke="#5E5E5E" stroke-width="0.5"/>
 <text x="140" y="503" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#2C2C2C">End of turn</text>
-<text x="140" y="523" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">+1 MP, buffs tick down</text></g>
+<text x="140" y="523" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">+1 battery, buffs tick down</text></g>
 <path d="M 260 512 L 466 512 L 466 92 L 266 92" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
 <text x="240" y="566" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">↻ Next turn until one side hits 0 HP</text>
 </svg>

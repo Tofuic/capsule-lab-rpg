@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { ENRAGE_RATE, SFX, TRACKS, type Layer, type Track, type TrackId } from '../src/data/audio';
 import { DEFAULT_PREFS, REPLY_GAP, changeCues, compile, midi, midiHz, musicFor, parsePrefs, serializePrefs, snap, stepSeconds, turnCues } from '../src/logic/audio';
-import { PHASES, act, buy, endBattle, enterRoom, goTo, newRun, nextRooms, pickPartner, rest, type RunState } from '../src/logic/run';
+import { PHASES, act, buy, endBattle, enterRoom, goTo, newRun, nextRooms, rest, takePart, takeStarter, type RunState } from '../src/logic/run';
 import type { RoomKind } from '../src/data/tower';
 
 const ids = (c: { id: string }[]) => c.map((x) => x.id);
-/** A run with a partner, standing in a room of this kind (tries seeds until the map has one). */
+/** A run with a first weapon, standing in a room of this kind (tries seeds until the map has one). */
 function inRoom(kind: RoomKind): RunState {
   for (let seed = 1; ; seed++) {
     const s = newRun(seed);
-    pickPartner(s, 'mossling');
+    takeStarter(s, 'malletArm');
     const rm = s.map.find((r) => r.kind === kind);
     if (!rm) continue;
     s.room = rm.id; s.floor = rm.floor;
@@ -40,8 +40,8 @@ describe('music data', () => {
   });
 
   it('converts tempo to step length', () => {
-    expect(stepSeconds({ ...TRACKS.lab, bpm: 120 })).toBeCloseTo(0.125);
-    expect(stepSeconds({ ...TRACKS.lab, bpm: 120 }, 2)).toBeCloseTo(0.0625);
+    expect(stepSeconds({ ...TRACKS.wake, bpm: 120 })).toBeCloseTo(0.125);
+    expect(stepSeconds({ ...TRACKS.wake, bpm: 120 }, 2)).toBeCloseTo(0.0625);
   });
 
   it('sound effects are short and safe to glide (exponential ramps need f > 0)', () => {
@@ -59,7 +59,7 @@ describe('which music plays', () => {
   it('has an answer for every phase', () => {
     const s = inRoom('shop');
     const map = Object.fromEntries(PHASES.map((phase) => [phase, musicFor({ ...s, phase, battle: null }).track]));
-    expect(map).toEqual({ pick: 'lab', map: 'climb', battle: null, reward: 'climb', treasure: 'climb', shop: 'shop', rest: 'rest', victory: 'victory', defeat: 'defeat' });
+    expect(map).toEqual({ pick: 'wake', map: 'road', battle: null, reward: 'road', treasure: 'road', shop: 'shop', rest: 'rest', victory: 'victory', defeat: 'defeat' });
   });
   it('separates normal fights from the boss, and speeds up on rage', () => {
     expect(musicFor(inRoom('battle'))).toEqual({ track: 'battle', rate: 1 });
@@ -73,55 +73,57 @@ describe('which music plays', () => {
 });
 
 describe('battle sounds', () => {
-  it('plays the partner action, then the foe reply after a gap', () => {
+  it('plays the player action, then the foe reply after a gap', () => {
     const s = inRoom('boss');
-    const ev = act(s, { kind: 'skill', id: 'vineSnap' });
+    const ev = act(s, { kind: 'part', id: 'malletArm' });
     expect(ev.map((e) => [e.who, e.kind])).toEqual([['me', 'hit'], ['foe', 'hit']]);
     const cues = turnCues(ev);
-    expect(cues[0]).toEqual({ id: 'hitLeaf', at: 0 });
+    expect(cues[0]).toEqual({ id: 'hitHammer', at: 0 });
     expect(cues.find((c) => c.id === 'hit')!.at).toBe(REPLY_GAP);
   });
   it('guarding a heavy hit booms and clangs', () => {
     const s = inRoom('boss');
-    s.battle!.intent = 'megaSlam';
+    s.battle!.intent = 'fullCrush';
     expect(ids(turnCues(act(s, { kind: 'guard' })))).toEqual(expect.arrayContaining(['guard', 'hit', 'boom', 'blocked']));
   });
-  it('reports rage, wind-up, foe down and partner down', () => {
+  it('reports rage, wind-up, foe down and shutdown', () => {
     const s = inRoom('boss'), b = s.battle!;
-    b.foeHp = Math.floor(b.foeMaxHp / 2); b.intent = 'charge';
-    expect(act(s, { kind: 'skill', id: 'bump' }).map((e) => e.kind)).toEqual(['hit', 'rage', 'windUp']);
-    s.partner!.hp = 1; b.intent = 'slam';
-    expect(ids(turnCues(act(s, { kind: 'skill', id: 'bump' })))).toContain('faint');
+    b.foeHp = Math.floor(b.foeMaxHp / 2); b.intent = 'chargeUp';
+    expect(act(s, { kind: 'part', id: 'tinFist' }).map((e) => e.kind)).toEqual(['hit', 'rage', 'windUp']);
+    s.hero.hp = 1; b.intent = 'stomp';
+    expect(ids(turnCues(act(s, { kind: 'part', id: 'tinFist' })))).toContain('faint');
     const w = inRoom('battle');
     w.battle!.foeHp = 1;
-    expect(ids(turnCues(act(w, { kind: 'skill', id: 'bump' })))).toEqual(expect.arrayContaining(['foeDown', 'won']));
+    expect(ids(turnCues(act(w, { kind: 'part', id: 'tinFist' })))).toEqual(expect.arrayContaining(['foeDown', 'won']));
   });
   it('is silent for an action that is not allowed', () => {
     const s = inRoom('battle');
-    s.partner!.mp = 0;
-    expect(act(s, { kind: 'skill', id: 'vineSnap' })).toEqual([]);
+    s.hero.energy = 0;
+    expect(act(s, { kind: 'part', id: 'malletArm' })).toEqual([]);
   });
 });
 
 describe('sounds outside battle', () => {
   /** Cues for one action. */
   const after = (s: RunState, fn: () => void) => { const a = snap(s); fn(); return ids(changeCues(a, snap(s))); };
-  it('greets the partner, then announces the first fight', () => {
+  it('boots up with the first arm, then announces the first fight', () => {
     const s = newRun(5);
-    expect(after(s, () => pickPartner(s, 'driplet'))).toEqual(['hello']);
+    expect(after(s, () => takeStarter(s, 'flipPaddle'))).toEqual(['fit', 'boot']);
     expect(after(s, () => goTo(s, nextRooms(s)[0].id))).toEqual(['encounter']);
     s.battle!.foeHp = 1;
-    act(s, { kind: 'skill', id: 'bump' });
-    expect(after(s, () => endBattle(s))).toEqual(['chips', 'levelUp']);
+    act(s, { kind: 'part', id: 'tinFist' });
+    expect(after(s, () => endBattle(s))).toEqual(['scrap', 'levelUp']);
+    s.reward!.offers = ['scrapMagnet']; // right arm is full, so this is a swap
+    expect(after(s, () => takePart(s, 'scrapMagnet'))).toEqual(['fit']);
   });
-  it('vending machine clunks, resting chimes, plain taps change nothing', () => {
+  it('shop clunks, pit stop welds, plain taps change nothing', () => {
     const s = inRoom('shop');
     expect(after(s, () => {})).toEqual([]);
-    s.chips = 200;
+    s.scrap = 200;
     expect(after(s, () => buy(s, 0))).toEqual(['vend']);
     expect(after(s, () => buy(s, 2))).toEqual(['vend', 'gear']);
     const r = inRoom('rest');
-    expect(after(r, () => rest(r))).toEqual(['sleep']);
+    expect(after(r, () => rest(r))).toEqual(['repair']);
   });
 });
 

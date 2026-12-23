@@ -8,7 +8,7 @@ type Ctx = BaseAudioContext;
 /** Notes are queued this far ahead, so a slow frame never causes a gap. */
 const LOOKAHEAD_S = 0.3, TIMER_MS = 80, FADE_S = 0.25;
 /** Ceiling for each bus at volume "High". */
-const MUSIC_BUS = 0.8, SFX_BUS = 0.9;
+const MUSIC_BUS = 1, SFX_BUS = 1.1;
 
 function noiseBuffer(ctx: Ctx, seconds: number, shape: (t: number) => number, seed: number): AudioBuffer {
   const n = Math.floor(ctx.sampleRate * seconds), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
@@ -21,7 +21,10 @@ export interface Desk { ctx: Ctx; music: GainNode; sfx: GainNode; reverb: AudioN
 export function makeDesk(ctx: Ctx): Desk {
   const limit = ctx.createDynamicsCompressor();
   limit.threshold.value = -10; limit.ratio.value = 8; limit.attack.value = 0.004; limit.release.value = 0.15;
-  limit.connect(ctx.destination);
+  // The compressor lets fast attacks through, so leave headroom after it: the loudest boss turn at High must stay below 1.0.
+  const out = ctx.createGain();
+  out.gain.value = 0.82;
+  limit.connect(out); out.connect(ctx.destination);
   const music = ctx.createGain(), sfx = ctx.createGain(), reverb = ctx.createConvolver(), wet = ctx.createGain();
   reverb.buffer = noiseBuffer(ctx, 1.1, (t) => (1 - t) ** 3, 7);
   wet.gain.value = 0.7;
@@ -72,9 +75,12 @@ function playLayer(d: Desk, out: AudioNode, l: Layer, t0: number): void {
   src.start(t); src.stop(end + 0.02);
 }
 
+/** Struck sheet metal: inharmonic partials. */
+const CLANK: Layer[] = [{ src: 'triangle', f0: 1240, f1: 1215, dur: 0.16, gain: 0.07 }, { src: 'triangle', f0: 1985, f1: 1960, dur: 0.1, gain: 0.05 }, { src: 'noise', f0: 3200, f1: 1800, dur: 0.04, gain: 0.1, filter: 'bandpass', q: 1.5 }];
 const DRUMS: Record<DrumId, Layer[]> = {
   k: [{ src: 'triangle', f0: 190, f1: 52, dur: 0.16, gain: 0.5 }, { src: 'noise', f0: 1800, f1: 300, dur: 0.03, gain: 0.16, filter: 'lowpass' }],
   s: [{ src: 'noise', f0: 2400, f1: 1500, dur: 0.13, gain: 0.26, filter: 'bandpass', q: 0.7 }, { src: 'triangle', f0: 260, f1: 180, dur: 0.07, gain: 0.16 }],
+  c: CLANK,
   h: [{ src: 'noise', f0: 8000, dur: 0.04, gain: 0.07, filter: 'highpass' }],
 };
 

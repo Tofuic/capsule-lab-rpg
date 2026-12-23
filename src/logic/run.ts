@@ -1,9 +1,9 @@
-import { CREATURES, ELEMENT_LABEL, type CreatureId } from '../data/creatures';
+import { HERO_BASE, SLOT_LABEL } from '../data/hero';
 import { ENEMIES, type EnemyId } from '../data/enemies';
 import { ITEMS, type Item, type ItemId } from '../data/items';
-import { MAX_SKILLS, SKILLS, SKILL_POOL, type SkillId } from '../data/skills';
+import { PARTS, PART_POOL, STARTERS, type PartId, type StarterId } from '../data/parts';
 import { BATTLE_REWARD, BOSS, ENEMY_TIERS, LEVEL_UP, REST, ROOM_LABEL, SHOP, TOWER, TREASURE } from '../data/tower';
-import { canAct, startBattle, takeTurn, type Action, type BattleState, type Partner, type TurnEvent } from './battle';
+import { canAct, startBattle, takeTurn, type Action, type BattleState, type Hero, type TurnEvent } from './battle';
 import { generateMap, type Room } from './map';
 import { nextRandom } from './rng';
 
@@ -12,12 +12,12 @@ export const TICK_HZ = 60;
 export type Phase = 'pick' | 'map' | 'battle' | 'reward' | 'treasure' | 'shop' | 'rest' | 'victory' | 'defeat';
 export const PHASES: Phase[] = ['pick', 'map', 'battle', 'reward', 'treasure', 'shop', 'rest', 'victory', 'defeat'];
 
-export type { Partner };
+export type { Hero };
 
-export interface ShopSlot { kind: 'item' | 'skill'; id: string; price: number; sold: boolean }
-export interface Reward { chips: number; offers: SkillId[]; skipChips: number }
-/** Treasure crate contents: take exactly one. skill is null when nothing is learnable. */
-export interface Loot { skill: SkillId | null; gear: ItemId; chips: number }
+export interface ShopSlot { kind: 'item' | 'part'; id: string; price: number; sold: boolean }
+export interface Reward { scrap: number; offers: PartId[]; skipScrap: number }
+/** Salvage pile contents: take exactly one. part is null when nothing new is left. */
+export interface Loot { part: PartId | null; gear: ItemId; scrap: number }
 export type LootPick = keyof Loot;
 
 export interface RunState {
@@ -29,11 +29,11 @@ export interface RunState {
   room: number;
   /** Floor of that room, 0-based (kept in sync with room for display). */
   floor: number;
-  /** Partner level; +1 per battle won. */
+  /** Hero level; +1 per battle won. */
   level: number;
   phase: Phase;
-  partner: Partner | null;
-  chips: number;
+  hero: Hero;
+  scrap: number;
   bag: Partial<Record<ItemId, number>>;
   gear: ItemId[];
   battle: BattleState | null;
@@ -48,14 +48,17 @@ export interface RunState {
 export function newRun(seed: number): RunState {
   return {
     tick: 0, rng: seed | 0, map: generateMap(seed | 0), room: 0, floor: 0, level: 1,
-    phase: 'pick', partner: null, chips: 0, bag: {}, gear: [],
+    phase: 'pick',
+    hero: { hp: HERO_BASE.hp, maxHp: HERO_BASE.hp, energy: HERO_BASE.energy, maxEnergy: HERO_BASE.energy, atk: HERO_BASE.atk, def: HERO_BASE.def,
+      slots: { right: null, left: null, back: null, frame: null } },
+    scrap: 0, bag: {}, gear: [],
     battle: null, reward: null, loot: null, shop: null, rested: false,
-    msg: 'Ground floor. Three capsules wait on the table. Pick a partner for the climb.',
+    msg: 'You wake up on a scrap heap, in a body made of tin. Three old parts lie within reach.',
   };
 }
 
 export const currentRoom = (s: RunState): Room => s.map[s.room];
-/** Rooms you can climb to from here. */
+/** Rooms you can move on to from here. */
 export const nextRooms = (s: RunState): Room[] => currentRoom(s).next.map((id) => s.map[id]);
 
 export function rand(s: RunState): number {
@@ -64,19 +67,37 @@ export function rand(s: RunState): number {
   return v;
 }
 
-const name = (s: RunState) => (s.partner ? CREATURES[s.partner.id].name : '');
-
-// ---------- floor 1: pick ----------
-export function pickPartner(s: RunState, id: CreatureId): void {
-  if (s.phase !== 'pick' || s.partner) return;
-  const c = CREATURES[id];
-  s.partner = { id, hp: c.hp, maxHp: c.hp, mp: c.mp, maxMp: c.mp, atk: c.atk, def: c.def, skills: [...c.skills] };
-  s.phase = 'map';
-  s.msg = `${c.name} (${ELEMENT_LABEL[c.element]}) hops out of its capsule and joins you!`;
+// ---------- parts ----------
+/** Fits a part to its slot. Whatever was there before is thrown away. Returns the status line. */
+function fitPart(s: RunState, id: PartId): string {
+  const slot = PARTS[id].slot;
+  if (!slot) return '';
+  const old = s.hero.slots[slot];
+  s.hero.slots[slot] = id;
+  return `${PARTS[id].name} fitted to your ${SLOT_LABEL[slot].toLowerCase()}${old ? `, replacing the ${PARTS[old].name}` : ''}.`;
 }
 
-// ---------- climbing ----------
-/** Leave a cleared room and climb to one of the linked rooms above. */
+/** The part that fitting this one would push out, if any. */
+export function replaces(s: RunState, id: PartId): PartId | null {
+  const slot = PARTS[id].slot;
+  return slot && s.hero.slots[slot] !== id ? s.hero.slots[slot] : null;
+}
+
+/** Any part you are not already wearing can be fitted; a full slot swaps. */
+export function canInstall(s: RunState, id: PartId): boolean {
+  const slot = PARTS[id].slot;
+  return !!slot && s.hero.slots[slot] !== id;
+}
+
+// ---------- round 1: wake up ----------
+export function takeStarter(s: RunState, id: StarterId): void {
+  if (s.phase !== 'pick' || !STARTERS.includes(id)) return;
+  s.msg = `${fitPart(s, id)} It clicks in as if it was always yours.`;
+  s.phase = 'map';
+}
+
+// ---------- moving through the bracket ----------
+/** Leave a cleared room and move on to one of the linked rooms in the next round. */
 export function goTo(s: RunState, id: number): void {
   if (s.phase !== 'map' || !currentRoom(s).next.includes(id)) return;
   s.room = id;
@@ -104,25 +125,25 @@ export function enterRoom(s: RunState): void {
     case 'boss': beginBattle(s, pickOne(s, enemiesFor(rm.floor, rm.kind === 'boss'))); break;
     case 'shop': {
       s.phase = 'shop';
-      const skills = SKILL_POOL.filter((id) => learnable(s, id));
+      const parts = PART_POOL.filter((id) => canInstall(s, id));
       const gear = pickOne(s, SHOP.gear);
       s.shop = [
-        ...SHOP.drinks.map((id): ShopSlot => ({ kind: 'item', id, price: ITEMS[id].price, sold: false })),
+        ...SHOP.supplies.map((id): ShopSlot => ({ kind: 'item', id, price: ITEMS[id].price, sold: false })),
         { kind: 'item', id: gear, price: ITEMS[gear].price, sold: false },
-        ...(skills.length ? [{ kind: 'skill', id: pickOne(s, skills), price: SHOP.skillPrice, sold: false } as ShopSlot] : []),
+        ...(parts.length ? [{ kind: 'part', id: pickOne(s, parts), price: SHOP.partPrice, sold: false } as ShopSlot] : []),
       ];
-      s.msg = 'A humming vending machine. Tap a slot to buy.';
+      s.msg = 'The parts shop is open. Tap a shelf to buy.';
       break;
     }
     case 'rest':
       s.phase = 'rest';
-      s.msg = summitPod(s) ? 'The summit rest pod hums. One last full recharge before the roof.' : 'A small rest pod glows in the corner.';
+      s.msg = finalPit(s) ? 'The last pit before the grand final. Full repair, full charge.' : 'A pit bay with a welder, a charger and a friendly mechanic.';
       break;
     case 'treasure': {
       s.phase = 'treasure';
-      const skills = SKILL_POOL.filter((id) => canLearn(s, id));
-      s.loot = { skill: skills.length ? pickOne(s, skills) : null, gear: pickOne(s, TREASURE.gear), chips: TREASURE.chips };
-      s.msg = 'A supply crate! You can carry one thing out.';
+      const parts = PART_POOL.filter((id) => canInstall(s, id));
+      s.loot = { part: parts.length ? pickOne(s, parts) : null, gear: pickOne(s, TREASURE.gear), scrap: TREASURE.scrap };
+      s.msg = 'Carry one thing out.';
       break;
     }
   }
@@ -139,21 +160,21 @@ function beginBattle(s: RunState, enemy: EnemyId): void {
   s.battle = startBattle(enemy, () => rand(s));
 }
 
-export function canUseSkill(s: RunState, id: SkillId): boolean {
-  return canAct(s.battle, s.partner, { kind: 'skill', id }, s.bag);
+export function canUsePart(s: RunState, id: PartId): boolean {
+  return canAct(s.battle, s.hero, { kind: 'part', id }, s.bag);
 }
 
 /** Plays one battle turn and returns what happened (empty if the action is not allowed). */
 export function act(s: RunState, a: Action): TurnEvent[] {
-  if (s.phase !== 'battle' || !canAct(s.battle, s.partner, a, s.bag)) return [];
+  if (s.phase !== 'battle' || !canAct(s.battle, s.hero, a, s.bag)) return [];
   if (a.kind === 'item') {
     s.bag[a.id] = itemCount(s, a.id) - 1;
     if (!s.bag[a.id]) delete s.bag[a.id];
   }
-  return takeTurn(s.battle!, s.partner!, a, () => rand(s));
+  return takeTurn(s.battle!, s.hero, a, () => rand(s));
 }
 
-export const useSkill = (s: RunState, id: SkillId) => act(s, { kind: 'skill', id });
+export const usePart = (s: RunState, id: PartId) => act(s, { kind: 'part', id });
 export const useItem = (s: RunState, id: ItemId) => act(s, { kind: 'item', id });
 export const guard = (s: RunState) => act(s, { kind: 'guard' });
 
@@ -170,141 +191,128 @@ export function endBattle(s: RunState): void {
   const b = s.battle;
   if (!b?.over) return;
   s.battle = null;
-  if (b.over === 'lose') { s.phase = 'defeat'; s.msg = `${name(s)} could not go on. The climb ends on floor ${s.floor + 1}.`; return; }
+  if (b.over === 'lose') { s.phase = 'defeat'; s.msg = `Your light goes out in round ${s.floor + 1}.`; return; }
   const rm = currentRoom(s);
-  const chips = ENEMIES[b.enemy].chips;
-  s.chips += chips;
+  const scrap = ENEMIES[b.enemy].scrap;
+  s.scrap += scrap;
   if (rm.kind === 'battle') {
     levelUp(s);
     s.phase = 'reward';
-    s.reward = { chips, offers: rollOffers(s, BATTLE_REWARD.skillOffers), skipChips: BATTLE_REWARD.skipChips };
-    s.msg = `The ${ENEMIES[b.enemy].name} dropped ${chips} chips and a skill disc case! ${name(s)} grew to Lv ${s.level}.`;
+    s.reward = { scrap, offers: rollOffers(s, BATTLE_REWARD.partOffers), skipScrap: BATTLE_REWARD.skipScrap };
+    s.msg = `+${scrap} scrap, and you are now Lv ${s.level}.`;
   } else {
-    finishRoom(s, `The ${ENEMIES[b.enemy].name} is down. You reached the top!`);
+    finishRoom(s, `${ENEMIES[b.enemy].name} is down. You are the champion, and the Grand Gate opens!`);
   }
 }
 
-/** Random distinct skills from the pool that the partner does not know yet. */
-export function rollOffers(s: RunState, n: number): SkillId[] {
-  const pool = SKILL_POOL.filter((id) => learnable(s, id));
-  const out: SkillId[] = [];
+/** Random distinct parts from the pool that are not already fitted. */
+export function rollOffers(s: RunState, n: number): PartId[] {
+  const pool = PART_POOL.filter((id) => canInstall(s, id));
+  const out: PartId[] = [];
   while (out.length < n && pool.length) out.push(pool.splice(Math.floor(rand(s) * pool.length), 1)[0]);
   return out;
 }
 
-/** Partner does not know it yet and, for a signature skill, is the right partner. */
-export function learnable(s: RunState, id: SkillId): boolean {
-  const only = (SKILLS[id] as { only?: string }).only;
-  return !!s.partner && !s.partner.skills.includes(id) && (!only || only === s.partner.id);
-}
-
-export function canLearn(s: RunState, id: SkillId): boolean {
-  return learnable(s, id) && s.partner!.skills.length < MAX_SKILLS;
-}
-
-/** +1 level: raises max HP/MP (and heals that much), ATK and DEF. */
+/** +1 level: raises max HP/battery (and repairs/recharges that much), ATK and DEF. */
 export function levelUp(s: RunState): void {
-  const p = s.partner;
-  if (!p) return;
+  const p = s.hero;
   s.level++;
   p.maxHp += LEVEL_UP.hp; p.hp += LEVEL_UP.hp;
-  p.maxMp += LEVEL_UP.mp; p.mp += LEVEL_UP.mp;
+  p.maxEnergy += LEVEL_UP.energy; p.energy += LEVEL_UP.energy;
   p.atk += LEVEL_UP.atk; p.def += LEVEL_UP.def;
 }
 
 // ---------- reward ----------
-export function takeSkill(s: RunState, id: SkillId): void {
-  if (s.phase !== 'reward' || !s.reward?.offers.includes(id) || !canLearn(s, id)) return;
-  s.partner!.skills.push(id);
+export function takePart(s: RunState, id: PartId): void {
+  if (s.phase !== 'reward' || !s.reward?.offers.includes(id) || !canInstall(s, id)) return;
   s.reward = null;
-  finishRoom(s, `${name(s)} learned ${SKILLS[id].name}!`);
+  finishRoom(s, fitPart(s, id));
 }
 
-export function takeChips(s: RunState): void {
+export function takeScrap(s: RunState): void {
   if (s.phase !== 'reward' || !s.reward) return;
-  const n = s.reward.skipChips;
-  s.chips += n;
+  const n = s.reward.skipScrap;
+  s.scrap += n;
   s.reward = null;
-  finishRoom(s, `You pocketed ${n} more chips instead.`);
+  finishRoom(s, `You hauled off ${n} more scrap instead.`);
 }
 
 // ---------- treasure ----------
 export function canTakeLoot(s: RunState, pick: LootPick): boolean {
   if (s.phase !== 'treasure' || !s.loot) return false;
-  return pick !== 'skill' || (!!s.loot.skill && canLearn(s, s.loot.skill));
+  return pick !== 'part' || (!!s.loot.part && canInstall(s, s.loot.part));
 }
 
 export function takeLoot(s: RunState, pick: LootPick): void {
   if (!canTakeLoot(s, pick)) return;
   const l = s.loot!;
   s.loot = null;
-  if (pick === 'skill') { s.partner!.skills.push(l.skill!); finishRoom(s, `${name(s)} learned ${SKILLS[l.skill!].name}!`); }
-  else if (pick === 'gear') { wearGear(s, l.gear); finishRoom(s, `${name(s)} wears the ${ITEMS[l.gear].name}. ${ITEMS[l.gear].desc}`); }
-  else { s.chips += l.chips; finishRoom(s, `You stuff ${l.chips} chips into your pockets.`); }
+  if (pick === 'part') finishRoom(s, fitPart(s, l.part!));
+  else if (pick === 'gear') { fitGear(s, l.gear); finishRoom(s, `${ITEMS[l.gear].name} fitted. ${ITEMS[l.gear].desc}`); }
+  else { s.scrap += l.scrap; finishRoom(s, `You load ${l.scrap} scrap onto the cart.`); }
 }
 
-function wearGear(s: RunState, id: ItemId): void {
-  const it: Item = ITEMS[id], p = s.partner!;
+function fitGear(s: RunState, id: ItemId): void {
+  const it: Item = ITEMS[id], p = s.hero;
   s.gear.push(id);
   if (it.stat === 'def') p.def += it.amount; else p.atk += it.amount;
 }
 
 // ---------- shop ----------
 export function slotLabel(slot: ShopSlot): string {
-  return slot.kind === 'item' ? ITEMS[slot.id as ItemId].name : SKILLS[slot.id as SkillId].name;
+  return slot.kind === 'item' ? ITEMS[slot.id as ItemId].name : PARTS[slot.id as PartId].name;
 }
 
 export function canBuy(s: RunState, i: number): boolean {
   const slot = s.shop?.[i];
-  if (!slot || slot.sold || s.chips < slot.price || s.phase !== 'shop') return false;
-  return slot.kind === 'item' || canLearn(s, slot.id as SkillId);
+  if (!slot || slot.sold || s.scrap < slot.price || s.phase !== 'shop') return false;
+  return slot.kind === 'item' || canInstall(s, slot.id as PartId);
 }
 
 export function buy(s: RunState, i: number): void {
   if (!canBuy(s, i)) return;
-  const slot = s.shop![i], p = s.partner!;
-  s.chips -= slot.price;
+  const slot = s.shop![i];
+  s.scrap -= slot.price;
   slot.sold = true;
-  if (slot.kind === 'skill') {
-    p.skills.push(slot.id as SkillId);
-    s.msg = `Clunk! ${name(s)} learned ${SKILLS[slot.id as SkillId].name}.`;
+  if (slot.kind === 'part') {
+    s.msg = `Clunk! ${fitPart(s, slot.id as PartId)}`;
     return;
   }
   const id = slot.id as ItemId, it = ITEMS[id];
   if (it.kind === 'gear') {
-    wearGear(s, id);
-    s.msg = `Clunk! ${name(s)} wears the ${it.name}. ${it.desc}`;
+    fitGear(s, id);
+    s.msg = `Clunk! ${it.name} fitted. ${it.desc}`;
   } else {
     s.bag[id] = itemCount(s, id) + 1;
-    s.msg = `Clunk! ${it.name} dropped into your bag.`;
+    s.msg = `Clunk! ${it.name} goes into your toolbox.`;
   }
 }
 
 export function leaveShop(s: RunState): void {
-  if (s.phase === 'shop') finishRoom(s, 'You step away from the vending machine.');
+  if (s.phase === 'shop') finishRoom(s, 'You roll out of the parts shop.');
 }
 
 // ---------- rest ----------
-/** The fixed pod just below the boss heals fully; map pods heal part. */
-export const summitPod = (s: RunState) => s.floor in TOWER.fixed;
+/** The fixed pit just before the boss repairs fully; map pits repair part. */
+export const finalPit = (s: RunState) => s.floor in TOWER.fixed;
 
 export function rest(s: RunState): void {
-  if (s.phase !== 'rest' || s.rested || currentRoom(s).kind !== 'rest' || !s.partner) return;
-  const p = s.partner, f = summitPod(s) ? REST.summit : REST.map;
+  if (s.phase !== 'rest' || s.rested || currentRoom(s).kind !== 'rest') return;
+  const p = s.hero, f = finalPit(s) ? REST.final : REST.map;
   const hp = Math.min(p.maxHp - p.hp, Math.ceil(p.maxHp * f.hpPct));
-  const mp = Math.min(p.maxMp - p.mp, Math.ceil(p.maxMp * f.mpPct));
+  const energy = Math.min(p.maxEnergy - p.energy, Math.ceil(p.maxEnergy * f.energyPct));
   p.hp += hp;
-  p.mp += mp;
+  p.energy += energy;
   s.rested = true;
-  s.msg = `${name(s)} naps in the pod. +${hp} HP, +${mp} MP.`;
+  s.msg = `Welded and charged. +${hp} HP, +${energy}⚡.`;
 }
 
 export function leaveRest(s: RunState): void {
-  if (s.phase === 'rest') finishRoom(s, s.rested ? 'Rested up. Onward!' : 'You skip the pod and head on.');
+  if (s.phase === 'rest') finishRoom(s, s.rested ? 'Repairs done. Onward!' : 'You skip the pit and roll on.');
 }
 
 export function roomTitle(rm: Room): string {
-  return `F${rm.floor + 1} · ${ROOM_LABEL[rm.kind]}`;
+  return `R${rm.floor + 1} · ${ROOM_LABEL[rm.kind]}`;
 }
 
 /** One fixed-timestep update (1/60 s). Only drives animation timing. */

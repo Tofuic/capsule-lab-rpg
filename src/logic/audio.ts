@@ -1,4 +1,4 @@
-import type { Element } from '../data/creatures';
+import { SLOTS, type WeaponClass } from '../data/hero';
 import { ENRAGE_RATE, type InstrumentId, type SfxId, type Track, type TrackId } from '../data/audio';
 import type { TurnEvent } from './battle';
 import { currentRoom, type RunState } from './run';
@@ -16,7 +16,7 @@ export function midi(note: string): number {
 }
 export const midiHz = (n: number): number => 440 * 2 ** ((n - 69) / 12);
 
-export type DrumId = 'k' | 's' | 'h';
+export type DrumId = 'k' | 's' | 'h' | 'c';
 /** Times are in steps from the start of the track, so tempo can change while playing. */
 export type NoteEvent =
   | { step: number; len: number; kind: 'note'; inst: InstrumentId; hz: number }
@@ -74,7 +74,7 @@ export function compile(t: Track): Score {
 export function musicFor(s: RunState): { track: TrackId | null; rate: number } {
   const on = (track: TrackId | null, rate = 1) => ({ track, rate });
   switch (s.phase) {
-    case 'pick': return on('lab');
+    case 'pick': return on('wake');
     case 'battle':
       if (!s.battle || s.battle.over) return on(null);
       return currentRoom(s).kind === 'boss' ? on('boss', s.battle.enraged ? ENRAGE_RATE : 1) : on('battle');
@@ -82,20 +82,20 @@ export function musicFor(s: RunState): { track: TrackId | null; rate: number } {
     case 'rest': return on('rest');
     case 'victory': return on('victory');
     case 'defeat': return on('defeat');
-    default: return on('climb');
+    default: return on('road');
   }
 }
 
 /** A sound effect to start `at` seconds from now. */
 export interface Cue { id: SfxId; at: number }
 
-const HIT: Record<Element, SfxId> = { leaf: 'hitLeaf', ember: 'hitEmber', tide: 'hitTide' };
+const HIT: Record<WeaponClass, SfxId> = { hammer: 'hitHammer', spinner: 'hitSpinner', flipper: 'hitFlipper' };
 /** Moves at or above this power get the extra low boom. */
 export const HEAVY_POWER = 14;
-/** Gap between the partner's action and the foe's reply. */
+/** Gap between the player's action and the foe's reply. */
 export const REPLY_GAP = 0.45;
 
-/** Sounds for one battle turn: the partner's action first, then the foe's reply. */
+/** Sounds for one battle turn: the player's action first, then the foe's reply. */
 export function turnCues(events: TurnEvent[]): Cue[] {
   const out: Cue[] = [];
   let t = 0, side: TurnEvent['who'] = 'me';
@@ -104,7 +104,7 @@ export function turnCues(events: TurnEvent[]): Cue[] {
     const add = (id: SfxId, delay = 0) => out.push({ id, at: t + delay });
     switch (e.kind) {
       case 'hit':
-        add(e.element ? HIT[e.element] : 'hit');
+        add(e.weapon ? HIT[e.weapon] : 'hit');
         if (e.power >= HEAVY_POWER) add('boom');
         if (e.guarded) add('blocked', 0.02);
         if (e.crit) add('crit', 0.08);
@@ -122,26 +122,26 @@ export function turnCues(events: TurnEvent[]): Cue[] {
 }
 
 /** The parts of the run that can trigger a sound when they change outside a battle turn. */
-export interface Snap { phase: RunState['phase']; boss: boolean; chips: number; skills: number; gear: number; rested: boolean }
+export interface Snap { phase: RunState['phase']; boss: boolean; scrap: number; /** Fitted parts, one per slot; a swap changes it too. */ parts: string; gear: number; rested: boolean }
 export const snap = (s: RunState): Snap => ({
-  phase: s.phase, boss: currentRoom(s).kind === 'boss', chips: s.chips, skills: s.partner?.skills.length ?? 0, gear: s.gear.length, rested: s.rested,
+  phase: s.phase, boss: currentRoom(s).kind === 'boss', scrap: s.scrap, parts: SLOTS.map((k) => s.hero.slots[k] ?? '-').join(), gear: s.gear.length, rested: s.rested,
 });
 
 /** Sounds for everything that is not a battle turn, from the state before and after one tap. */
 export function changeCues(a: Snap, b: Snap): Cue[] {
   if (b.phase === 'pick') return []; // new run
-  if (a.phase === 'pick') return b.phase === 'map' ? [{ id: 'hello', at: 0 }] : [];
+  if (a.phase === 'pick') return b.phase === 'map' ? [{ id: 'fit', at: 0 }, { id: 'boot', at: 0.4 }] : [];
   if (a.phase === 'map' && b.phase !== 'map') {
     if (b.phase === 'battle') return [{ id: b.boss ? 'bossIntro' : 'encounter', at: 0 }];
-    return [{ id: 'step', at: 0 }, ...(b.phase === 'treasure' ? [{ id: 'crate', at: 0.3 } as Cue] : [])];
+    return [{ id: 'step', at: 0 }, ...(b.phase === 'treasure' ? [{ id: 'salvage', at: 0.3 } as Cue] : [])];
   }
-  if (a.phase === 'battle' && b.phase === 'reward') return [{ id: 'chips', at: 0 }, { id: 'levelUp', at: 0.25 }];
-  if (!a.rested && b.rested) return [{ id: 'sleep', at: 0 }];
+  if (a.phase === 'battle' && b.phase === 'reward') return [{ id: 'scrap', at: 0 }, { id: 'levelUp', at: 0.25 }];
+  if (!a.rested && b.rested) return [{ id: 'repair', at: 0 }];
   const out: Cue[] = [];
   let t = 0;
-  if (a.phase === 'shop' && b.chips < a.chips) { out.push({ id: 'vend', at: 0 }); t = 0.35; }
-  if (b.chips > a.chips) out.push({ id: 'chips', at: t });
-  if (b.skills > a.skills) out.push({ id: 'learn', at: t });
+  if (a.phase === 'shop' && b.scrap < a.scrap) { out.push({ id: 'vend', at: 0 }); t = 0.35; }
+  if (b.scrap > a.scrap) out.push({ id: 'scrap', at: t });
+  if (b.parts !== a.parts) out.push({ id: 'fit', at: t });
   if (b.gear > a.gear) out.push({ id: 'gear', at: t });
   return out;
 }
