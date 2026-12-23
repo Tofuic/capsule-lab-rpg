@@ -2,6 +2,7 @@ import { ENEMY_MOVES } from '../src/data/enemies';
 import { ITEMS, type ItemId } from '../src/data/items';
 import { SKILLS, type SkillId } from '../src/data/skills';
 import type { CreatureId } from '../src/data/creatures';
+import type { TurnEvent } from '../src/logic/battle';
 import type { Room } from '../src/logic/map';
 import {
   act, buy, canBuy, canLearn, canTakeLoot, canUseSkill, endBattle, goTo, leaveRest, leaveShop, newRun, nextRooms, pickPartner,
@@ -9,7 +10,7 @@ import {
 } from '../src/logic/run';
 
 /** A simple, reasonable player: heal when low, guard big hits when hurt, else strongest affordable attack. */
-export function autoTurn(s: RunState): void {
+export function autoTurn(s: RunState): TurnEvent[] {
   const b = s.battle!, p = s.partner!;
   const mv = ENEMY_MOVES[b.intent];
   if (p.hp < p.maxHp * 0.35 && (s.bag.berryTonic ?? 0) > 0) return act(s, { kind: 'item', id: 'berryTonic' });

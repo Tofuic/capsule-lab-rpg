@@ -3,7 +3,8 @@ import { registerSW } from 'virtual:pwa-register';
 import { CREATURES, CREATURE_IDS, ELEMENT_LABEL, type CreatureId } from './data/creatures';
 import { ITEMS, type ItemId } from './data/items';
 import { SKILLS, type SkillId } from './data/skills';
-import { GUARD_MP, MP_REGEN, intentLabel, skillLabel } from './logic/battle';
+import { LEVELS, changeCues, musicFor, snap, turnCues, type AudioPrefs, type Level } from './logic/audio';
+import { GUARD_MP, MP_REGEN, intentLabel, skillLabel, type TurnEvent } from './logic/battle';
 import { ROOM_ICON, ROOM_LABEL } from './data/tower';
 import {
   TICK_HZ, buy, guard, canBuy, canLearn, canTakeLoot, canUseSkill, currentRoom, endBattle, goTo, itemCount, leaveRest, leaveShop,
@@ -12,6 +13,7 @@ import {
 } from './logic/run';
 import { load, store } from './logic/save';
 import { CAPSULE_SPOTS, MAP_HIT_R, SHOP_SLOTS, VIEW_H, VIEW_W, roomPos, drawBattle, drawEnd, drawMap, drawPick, drawRest, drawReward, drawShop } from './ui/draw';
+import { getPrefs, initAudio, playCues, setMusic, setPrefs } from './ui/audio';
 import { loadSprites } from './ui/sprites';
 
 registerSW({ immediate: true });
@@ -22,6 +24,14 @@ const panel = document.getElementById('panel')!;
 const stage = document.getElementById('stage')!;
 const seed = () => (Date.now() * 2654435761) | 0;
 let state: RunState = load() ?? newRun(seed());
+
+/** Runs one player action and plays the matching sounds: battle events first, else whatever changed, else a plain tap. */
+function perform(act: () => TurnEvent[] | void) {
+  const before = snap(state);
+  const turn = act();
+  const cues = turn?.length ? turnCues(turn) : changeCues(before, snap(state));
+  playCues(cues.length ? cues : [{ id: 'tap', at: 0 }]);
+}
 
 // UI-only selection state (not saved)
 let pickSel: CreatureId | null = null;
@@ -51,18 +61,18 @@ canvas.addEventListener('pointerdown', (e) => {
   const x = ((e.clientX - r.left) * VIEW_W) / r.width, y = ((e.clientY - r.top) * VIEW_H) / r.height;
   if (state.phase === 'pick') {
     const hit = CAPSULE_SPOTS.find((p) => Math.abs(p.x - x) < 34 && Math.abs(p.y - y) < 44);
-    if (hit) pickSel = hit.id;
+    if (hit) perform(() => { pickSel = hit.id; });
   } else if (state.phase === 'map') {
     const hit = nextRooms(state).find((rm) => { const p = roomPos(rm); return Math.hypot(p.x - x, p.y - y) < MAP_HIT_R; });
-    if (hit) { goTo(state, hit.id); shopSel = null; }
+    if (hit) perform(() => { goTo(state, hit.id); shopSel = null; });
   } else if (state.phase === 'shop') {
     const i = SHOP_SLOTS.findIndex((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
-    if (i >= 0) shopSel = i;
+    if (i >= 0) perform(() => { shopSel = i; });
   }
 });
 
 // ---- panel (DOM) ----
-type Btn = { label: string; cls?: string; off?: boolean; act: () => void };
+type Btn = { label: string; cls?: string; off?: boolean; act: () => TurnEvent[] | void };
 let panelKey = '';
 function setPanel(html: string, rows: Btn[][]) {
   const s = state, p = s.partner;
@@ -82,14 +92,14 @@ function setPanel(html: string, rows: Btn[][]) {
       el.textContent = b.label;
       if (b.cls) el.className = b.cls;
       el.disabled = !!b.off;
-      el.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!b.off) b.act(); });
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!b.off) perform(b.act); });
       row.appendChild(el);
     }
     panel.appendChild(row);
   }
   panel.querySelector('[data-reset]')?.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    if (confirm('Give up this climb and start over from the ground floor?')) restart();
+    if (confirm('Give up this climb and start over from the ground floor?')) perform(restart);
   });
 }
 
@@ -216,6 +226,44 @@ function draw() {
   }
 }
 
+// ---- sound settings (button over the canvas, opens a small sheet) ----
+const soundBtn = document.getElementById('sound')!, sheet = document.getElementById('sound-sheet')!;
+function syncSound() {
+  const p = getPrefs();
+  soundBtn.classList.toggle('off', !p.music && !p.sfx);
+  soundBtn.setAttribute('aria-expanded', String(!sheet.hidden));
+  for (const el of sheet.querySelectorAll<HTMLButtonElement>('[data-level]')) {
+    const on = p[el.dataset.bus as keyof AudioPrefs] === Number(el.dataset.level);
+    el.classList.toggle('sel', on);
+    el.setAttribute('aria-pressed', String(on));
+  }
+}
+for (const [bus, label] of [['music', 'Music'], ['sfx', 'Sounds']] as const) {
+  const row = document.createElement('div');
+  row.className = 'levels';
+  row.append(Object.assign(document.createElement('span'), { textContent: label }));
+  LEVELS.forEach((l, i) => {
+    const el = document.createElement('button');
+    el.textContent = l.label;
+    el.dataset.bus = bus; el.dataset.level = String(i);
+    el.setAttribute('aria-label', `${label} ${l.label}`);
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      setPrefs({ ...getPrefs(), [bus]: i as Level });
+      playCues([{ id: 'tap', at: 0 }]);
+      syncSound();
+    });
+    row.append(el);
+  });
+  sheet.append(row);
+}
+soundBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); sheet.hidden = !sheet.hidden; playCues([{ id: 'tap', at: 0 }]); syncSound(); });
+// Tapping anywhere else closes the sheet (and still does whatever was tapped).
+window.addEventListener('pointerdown', (e) => {
+  if (!sheet.hidden && !(e.target as Element).closest('#sound, #sound-sheet')) { sheet.hidden = true; syncSound(); }
+});
+syncSound();
+
 // ---- fixed-timestep loop ----
 const STEP_MS = 1000 / TICK_HZ;
 let acc = 0, last = performance.now(), savedKey = '';
@@ -225,9 +273,12 @@ function frame(now: number) {
   while (acc >= STEP_MS) { update(state); acc -= STEP_MS; }
   draw();
   syncPanel();
+  const m = musicFor(state);
+  setMusic(m.track, m.rate);
   const key = JSON.stringify({ ...state, tick: 0 });
   if (key !== savedKey) { savedKey = key; store(state); }
   requestAnimationFrame(frame);
 }
 loadSprites();
+initAudio();
 requestAnimationFrame(frame);

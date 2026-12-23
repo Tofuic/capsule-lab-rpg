@@ -3,7 +3,7 @@ import { ENEMIES, type EnemyId } from '../data/enemies';
 import { ITEMS, type Item, type ItemId } from '../data/items';
 import { MAX_SKILLS, SKILLS, SKILL_POOL, type SkillId } from '../data/skills';
 import { BATTLE_REWARD, BOSS, ENEMY_TIERS, LEVEL_UP, REST, ROOM_LABEL, SHOP, TOWER, TREASURE } from '../data/tower';
-import { canAct, startBattle, takeTurn, type Action, type BattleState, type Partner } from './battle';
+import { canAct, startBattle, takeTurn, type Action, type BattleState, type Partner, type TurnEvent } from './battle';
 import { generateMap, type Room } from './map';
 import { nextRandom } from './rng';
 
@@ -143,13 +143,14 @@ export function canUseSkill(s: RunState, id: SkillId): boolean {
   return canAct(s.battle, s.partner, { kind: 'skill', id }, s.bag);
 }
 
-export function act(s: RunState, a: Action): void {
-  if (s.phase !== 'battle' || !canAct(s.battle, s.partner, a, s.bag)) return;
+/** Plays one battle turn and returns what happened (empty if the action is not allowed). */
+export function act(s: RunState, a: Action): TurnEvent[] {
+  if (s.phase !== 'battle' || !canAct(s.battle, s.partner, a, s.bag)) return [];
   if (a.kind === 'item') {
     s.bag[a.id] = itemCount(s, a.id) - 1;
     if (!s.bag[a.id]) delete s.bag[a.id];
   }
-  takeTurn(s.battle!, s.partner!, a, () => rand(s));
+  return takeTurn(s.battle!, s.partner!, a, () => rand(s));
 }
 
 export const useSkill = (s: RunState, id: SkillId) => act(s, { kind: 'skill', id });
