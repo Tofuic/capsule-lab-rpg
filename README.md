@@ -1,7 +1,6 @@
-# Capsule Lab RPG
+# Awakened Iron
 
-A tiny roguelike tower climb for phones (iPhone Safari first).
-Pick a partner creature on the ground floor, then climb a 12-floor tower that is generated fresh from each run's seed, choosing your route through battles, treasure, vending machines and rest pods.
+A small roguelike for phones (iPhone Safari first). You used to be human. You wake up on a scrap heap in a robot world, in a body made of tin, with a voice called Ohm in your head. Bolt on the parts you find, fight through twelve rounds, and see what is behind the Grand Gate.
 
 **Play:** https://tofuic.github.io/capsule-lab-rpg/
 (On iPhone: Share → Add to Home Screen for fullscreen.)
@@ -11,67 +10,82 @@ Generated from `scripts/flowchart.mjs` (`npm run flowchart`). Update them whenev
 
 <p>
 <img src="docs/flowchart-dev.svg" alt="How a change gets to your iPhone" width="380">
-<img src="docs/flowchart-game.svg" alt="How a tower climb plays" width="480">
+<img src="docs/flowchart-game.svg" alt="How a run plays" width="480">
 <img src="docs/flowchart-battle.svg" alt="One battle turn" width="480">
 </p>
 
-## The tower (12 floors, branching)
+## You are the robot
 ```
-F12  ★ Final battle (Capsule Golem)
-F11  ♥ Summit rest pod, full heal (all routes merge)
-F3-F10  branching map: 3 columns, 2-3 rooms per floor, each links to 1-2 rooms above
-F2   ⚔ Battle (Mite, Moth or Slug)
-F1   ◎ Pick partner
+            back  (support module)
+              |
+right arm -- tin body -- left arm
+light weapon  |          heavy weapon
+            frame (armor)
 ```
-| Room | Odds | What happens |
+Each part fits one slot. Fitting a part into a full slot throws the old one out. Every fitted part is an action in battle and shows on the body. The right-arm weapon also sets your weapon class. The Tin Fist is built in and free.
+
+| Slot | Part | Battery | Effect |
+|---|---|---|---|
+| built in | Tin Fist | 0 | Power 8 |
+| Right arm | Mallet Arm / Nibbler Disc / Flip Paddle (pick one in R1) | 3 | Power 12, hammer / spinner / flipper |
+| Right arm | Scrap Magnet | 4 | Hammer, power 10, repairs half the damage dealt |
+| Right arm | Flywheel | 4 | Spinner, power 10, ATK +1 stage |
+| Left arm | Sledge Arm / Drum Spinner / Air Launcher | 7 | Power 20, hammer / spinner / flipper |
+| Left arm | Spike Ram | 4 | Power 14, no class |
+| Back | Repair Arm | 5 | Repairs 16 HP |
+| Back | Overclock Chip | 3 | ATK +1 stage |
+| Frame | Armor Skirts | 3 | DEF +1 stage |
+| Frame | Bulwark Wedge | 4 | DEF +2 stages |
+
+Upgrades (Torque Motor +3 ATK, Titanium Plate +3 DEF) last the whole run, take no slot, and stack.
+
+**Ohm** only narrates: story, hints and jokes. Lines are in `src/data/narrator.ts`; which line fits the moment is decided by a pure function in `src/logic/narrator.ts` that never touches the run's random stream.
+
+## The bracket (12 rounds, branching)
+```
+R12  ★ Grand final (Grand Compactor)
+R11  ✚ Last pit stop, full repair (all routes merge)
+R3-R10  branching map: 3 columns, 2-3 stops per round, each links to 1-2 stops in the next
+R2   ⚔ Battle (Rivet Mite, Saw Drone or Ramp Rat)
+R1   ◎ Wake up, take your first part
+```
+| Stop | Odds | What happens |
 |---|---|---|
-| ⚔ Battle | 50 | Foe (F2-F6: Mite/Moth/Slug, F7-F10: Beetle/Wasp/Crab). Win chips, level up, then a skill disc or bonus chips |
-| ▣ Treasure | 20 | Take one: a skill disc, a gear piece, or 40 chips |
-| ¤ Vending machine | 15 | Both drinks, one gear piece, one skill disc |
-| ♥ Rest pod | 15 | +50% HP, full MP |
+| ⚔ Battle | 50 | Foe (R2-R6 tier 1, R7-R10 tier 2). Win scrap, level up, then a part or bonus scrap |
+| ▣ Salvage | 20 | Take one: a part, an upgrade, or 40 scrap |
+| ¤ Parts shop | 15 | Repair Kit, Battery Pack, one upgrade, one part |
+| ✚ Pit stop | 15 | +50% HP, full battery |
 
-Map rules (enforced by the generator, tested over 1,000 seeds): no shop/rest on F3, no rest on F10, no treasure/shop/rest twice in a row on a route, every floor has a battle, every route has at least 4 battles and 1 shop, links never cross. The map uses its own seeded RNG stream (`src/logic/map.ts`); all odds and rules are in `src/data/tower.ts`.
+Map rules (enforced by the generator, tested over 1,000 seeds): no shop/pit in R3, no pit in R10, no salvage/shop/pit twice in a row on a route, every round has a battle, every route has at least 4 battles and 1 shop, links never cross. The map uses its own seeded RNG stream (`src/logic/map.ts`); all odds and rules are in `src/data/tower.ts`. (Code still says floor/room for round/stop.)
 
-Level up after every battle win: +4 max HP, +1 max MP, +1 ATK, +1 DEF. On the map, tap a glowing room or its button. Runs save automatically; **Give up** starts over.
-
-## Controls
-- Tap buttons in the bottom panel. On floor 1, the tower map and the shop you can also tap capsules, rooms or machine slots on screen.
-- Skills cost MP (Bump is free). Bag items and Guard use your turn, so the enemy still acts.
+Level up after every battle win: +4 max HP, +1 max battery, +1 ATK, +1 DEF. Start: 41 HP, 14 battery, 11 ATK, 11 DEF. Runs save automatically; **Give up** starts over.
 
 ## Battles
-Turn-based, one action per turn. The foe's **next move is shown in advance** (speech bubble + panel), so you can plan.
+Turn-based, one action per turn. The foe's **next move is shown in advance** (bubble + panel). Toolbox items and Guard use your turn.
 
 | Rule | Value |
 |---|---|
-| Damage | `floor(power × ATK / DEF × elem × crit × guard × rand(0.85–1.00) / 1.2)`, min 1 |
-| Elements | Leaf > Tide > Ember > Leaf: ×1.5 strong, ×0.67 weak |
+| Damage | `floor(power × ATK / DEF × class × crit × guard × rand(0.85-1.00) / 1.2)`, min 1 |
+| Weapon classes | Hammer > Flipper > Spinner > Hammer: ×1.5 strong, ×0.67 weak |
 | Crit | 1/16 chance, ×1.5 |
-| Guard | Next hit ×0.5, +3 MP |
-| MP regen | +1 MP every turn |
+| Guard | Next hit ×0.5, +3 battery |
+| Recharge | +1 battery every turn |
 | Buffs | ±25% ATK/DEF per stage, max ±2, 3 turns |
 
-| Foe | Elem | HP/ATK/DEF | Pattern |
+| Foe | Class | HP/ATK/DEF | Pattern |
 |---|---|---|---|
-| Thistle Mite | Leaf | 34/9/8 | Prick, Prick, Thorn Spray |
-| Cinder Moth | Ember | 30/11/7 | Flutter 60% / Scorch 40% |
-| Puddle Slug | Tide | 40/8/10 | Slap, Slap, Harden |
-| Bramble Beetle | Leaf | 48/11/13 | Horn Ram, Shell Up, Horn Ram, Briar Crush |
-| Kiln Wasp | Ember | 38/12/10 | Sting, Sting, Hover, Blaze Dive |
-| Reef Crab | Tide | 46/11/12 | Pinch 50% / Clamp 20% / Surf Smash 30% |
-| Capsule Golem | none | 150/16/13 | Slam, Slam, Charge, Mega Slam; ATK +1 below 50% HP |
+| Rivet Mite | Hammer | 34/9/8 | Rivet Shot, Rivet Shot, Nail Volley |
+| Saw Drone | Spinner | 30/11/7 | Rotor Nick 60% / Deep Cut 40% |
+| Ramp Rat | Flipper | 40/8/10 | Shove, Shove, Lower Skirts |
+| Piston Ox | Hammer | 48/11/13 | Horn Ram, Plate Up, Horn Ram, Pile Driver |
+| Disc Hornet | Spinner | 38/12/10 | Disc Nick, Disc Nick, Spin Up, Full-Speed Disc |
+| Loader Crab | Flipper | 46/11/12 | Nudge 50% / Pressurize 20% / Air Toss 30% |
+| Grand Compactor | none | 170/16/13 | Stomp, Stomp, Charge Up, Full Crush; ATK +1 below 50% HP |
 
-Signature skills (offered only to their partner): Sap Sip (Mossling, drains HP), Kindle (Emberpup, hit + ATK up), Bubble Wall (Driplet, DEF +2).
-All numbers live in `src/data/` (skills, enemies) and `src/logic/battle.ts` (constants). `tests/sim.ts` is a scripted auto-player; the balance test plays 200 seeded climbs per partner and checks that a sensible route wins at least half the time (currently 67-78%) and a fight-only route that skips shops and pods rarely does.
-
-## Creatures (original 2.5D models)
-| Name | Element | Beats |
-|---|---|---|
-| Mossling | Leaf | Tide |
-| Emberpup | Ember | Leaf |
-| Driplet | Tide | Ember |
+All numbers live in `src/data/` and `src/logic/battle.ts` (constants). `tests/sim.ts` is a scripted auto-player; the balance test plays 200 seeded runs per starting weapon and checks that a sensible route wins at least half the time (currently 68-71% over 400 seeds) and a fight-only route that skips shops and pits rarely does.
 
 ## 2.5D art
-Characters are original low-poly models (`art/models.mjs`) rendered offline to cel-shaded sprite sheets by a small dependency-free toon renderer (`art/toon.mjs`): 3 light bands, cool shadows, rim light, ink outlines, 3x supersampling, fixed 3/4 camera. Sheets live in `public/sprites/` (front, back and sleeping poses, 4 idle frames each); the game draws them with Canvas 2D. Layout and camera are in `src/data/sprites.ts`. After editing a model run `npm run sprites` and commit the PNGs. Asset sources and licenses: [CREDITS.md](CREDITS.md).
+All robots are original low-poly models (`art/models.mjs`) rendered offline to cel-shaded sprite sheets by a small dependency-free toon renderer (`art/toon.mjs`): 3 light bands, cool shadows, rim light, ink outlines, 3x supersampling, fixed 3/4 camera. The hero is one body sheet plus one layer sheet per part; layers are rendered with the body as a cut-out mask, so the game just stacks them. Layout and camera are in `src/data/sprites.ts`. After editing a model run `npm run sprites` (or `npm run sprites -- heroBody malletArm` for some of them) and commit the PNGs. A change to the hero's body means re-rendering its layers too. Asset sources and licenses: [CREDITS.md](CREDITS.md).
 
 ## Dev
 ```
@@ -85,8 +99,8 @@ Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.
 ## Layout
 | Path | What |
 |---|---|
-| `src/data/` | Tables: creatures, skills, items, enemies, tower floors |
-| `src/logic/` | Pure, deterministic run + battle logic, versioned save (v4) |
+| `src/data/` | Tables: hero and slots, parts, items, enemies, narrator lines, bracket rounds |
+| `src/logic/` | Pure, deterministic run, battle, map and narrator logic, versioned save (v5) |
 | `src/ui/draw.ts` | Canvas 2D rendering |
 | `src/main.ts` | Input, DOM panel, 60 Hz fixed-timestep loop |
 | `tests/` | Vitest unit tests |

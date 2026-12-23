@@ -19,19 +19,27 @@ html, body { margin: 0; height: 100%; background: #10141d; color: #f3efe6;
 .hint { color: #b9c2d8; font-size: 15px; line-height: 1.4; }
 .status { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: #8f9ab5; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; flex-shrink: 0; position: relative; z-index: 1; }
-#panel.battle .row button { min-height: 44px; font-size: 16px; padding: 6px; }
+#panel.battle .row button { min-height: 44px; font-size: 15px; padding: 6px; }
+#panel.battle .row button { flex-basis: 28%; }
 #panel.battle .box { font-size: 15px; padding: 8px 12px; }
+.ohm { display: flex; gap: 9px; align-items: flex-start; flex: 0 0 auto; font-size: 14px; line-height: 1.35; color: #cfeef5; }
+.ohm i { flex: 0 0 26px; height: 26px; border-radius: 50%; background: #14324a; border: 2px solid #7df3ff; color: #7df3ff; font: 700 14px/22px -apple-system, sans-serif; text-align: center; }
+.ohm b { color: #7df3ff; }
 .box .intent { font-size: 14px; color: #5d6b85; margin-bottom: 4px; }
 button { flex: 1 1 40%; min-height: 52px; font-size: 17px; font-weight: 600; border-radius: 12px;
   border: 0; background: #3a4a72; color: #fff; padding: 10px; }
 button:active { transform: scale(0.97); filter: brightness(1.15); }
 button.yes { background: #2f8f6a; } button.no { background: #6b6f80; }
-button.leaf { background: #3f9a52; } button.ember { background: #d0662b; } button.tide { background: #2f78c4; }
+button.hammer { background: #3f9a52; } button.spinner { background: #d0662b; } button.flipper { background: #2f78c4; }
 button.small { flex: 0 0 auto; min-height: 34px; font-size: 13px; padding: 6px 12px; background: #39425a; }
 .hud { display: flex; gap: 12px; align-items: center; font-size: 14px; color: #c8d0e2; font-variant-numeric: tabular-nums; }
 .hud span { white-space: nowrap; }
 .hud .small { margin-left: auto; }
 .box .stats { margin-top: 6px; font-size: 14px; color: #5d6b85; }
+#panel.picks { gap: 8px; }
+#panel.picks .box { padding: 8px 12px; font-size: 15px; }
+#panel.picks .stats { margin-top: 3px; font-size: 13px; }
+#panel.picks .row button { min-height: 46px; font-size: 15px; padding: 6px; }
 button.slot { flex: 1 1 22%; min-height: 46px; font-size: 14px; padding: 6px; }
 button.sel { outline: 3px solid #ffd34d; }
 button.heal { background: #b5487a; }
