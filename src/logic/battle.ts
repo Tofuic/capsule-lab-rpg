@@ -1,7 +1,7 @@
-import { BEATS, CREATURES, type CreatureId, type Element } from '../data/creatures';
+import { BEATS, SLOTS, type Slot, type WeaponClass } from '../data/hero';
 import { ENEMIES, ENEMY_MOVES, type EnemyId, type EnemyMoveId } from '../data/enemies';
 import { ITEMS, type ItemId } from '../data/items';
-import { SKILLS, type BuffStat, type SkillId } from '../data/skills';
+import { BUILT_IN, PARTS, type BuffStat, type PartId } from '../data/parts';
 
 // ---- tuning constants (all battle numbers live here or in src/data) ----
 /** Each buff stage changes ATK/DEF by this fraction. */
@@ -9,24 +9,30 @@ export const BUFF_STEP = 0.25;
 export const MAX_STAGE = 2;
 /** A buff lasts this many turns, counting the turn it was applied. */
 export const BUFF_TURNS = 3;
-/** turns value meaning "never expires" (boss rage). JSON-safe, unlike Infinity. */
+/** turns value meaning "never expires" (boss overdrive). JSON-safe, unlike Infinity. */
 export const PERMANENT = 99;
 export const CRIT_CHANCE = 1 / 16;
 export const CRIT_MULT = 1.5;
 export const GUARD_MULT = 0.5;
-/** Extra MP from guarding, on top of MP_REGEN. */
-export const GUARD_MP = 2;
-/** MP the partner regains at the end of every turn. */
-export const MP_REGEN = 1;
+/** Extra battery from guarding, on top of ENERGY_REGEN. */
+export const GUARD_ENERGY = 2;
+/** Battery the hero recharges at the end of every turn. */
+export const ENERGY_REGEN = 1;
 export const STRONG = 1.5, WEAK = 0.67;
 
-export interface Partner {
-  id: CreatureId;
+/** The player's robot. */
+export interface Hero {
   hp: number; maxHp: number;
-  mp: number; maxMp: number;
+  energy: number; maxEnergy: number;
   atk: number; def: number;
-  skills: SkillId[];
+  /** The part fitted in each body slot. */
+  slots: Record<Slot, PartId | null>;
 }
+
+/** Everything the hero can use in battle: the built-in fist, then fitted parts in slot order. */
+export const partsOf = (p: Hero): PartId[] => [BUILT_IN, ...SLOTS.map((k) => p.slots[k]).filter((x) => x !== null)];
+/** The right-arm weapon decides which class foes' hits are measured against. */
+export const classOf = (p: Hero): WeaponClass | null => (p.slots.right ? PARTS[p.slots.right].weapon : null);
 
 export interface Buff { stage: number; turns: number }
 export type Buffs = Record<BuffStat, Buff>;
@@ -37,7 +43,7 @@ export interface BattleState {
   foeMaxHp: number;
   foeBuffs: Buffs;
   myBuffs: Buffs;
-  /** Partner chose Guard this turn: the next hit is halved. */
+  /** Player chose Guard this turn: the next hit is halved. */
   guarding: boolean;
   /** What the foe will do after the player's action. Shown to the player in advance. */
   intent: EnemyMoveId;
@@ -51,7 +57,7 @@ export interface BattleState {
   bagOpen: boolean;
 }
 
-export type Action = { kind: 'skill'; id: SkillId } | { kind: 'item'; id: ItemId } | { kind: 'guard' };
+export type Action = { kind: 'part'; id: PartId } | { kind: 'item'; id: ItemId } | { kind: 'guard' };
 /** Seeded random source in [0, 1). Battle code never calls Math.random. */
 export type Rand = () => number;
 
@@ -61,7 +67,7 @@ export function startBattle(enemy: EnemyId, rand: Rand): BattleState {
   const e = ENEMIES[enemy];
   const b: BattleState = {
     enemy, foeHp: e.hp, foeMaxHp: e.hp, foeBuffs: noBuffs(), myBuffs: noBuffs(), guarding: false,
-    intent: 'slam', aiStep: 0, enraged: false, log: [`A wild ${e.name} blocks the way!`], over: null, turn: 0, bagOpen: false,
+    intent: 'stomp', aiStep: 0, enraged: false, log: [`${e.name} rolls into the arena!`], over: null, turn: 0, bagOpen: false,
   };
   b.intent = nextIntent(b, rand);
   return b;
@@ -77,8 +83,8 @@ export function nextIntent(b: BattleState, rand: Rand): EnemyMoveId {
   return ai.weights[ai.weights.length - 1][0];
 }
 
-/** Multiplier for an attacker's element against a defender's element; null = neutral. */
-export function effectiveness(atkEl: Element | null, defEl: Element | null): number {
+/** Multiplier for an attacker's weapon against a defender's weapon; null = neutral. */
+export function effectiveness(atkEl: WeaponClass | null, defEl: WeaponClass | null): number {
   if (!atkEl || !defEl) return 1;
   if (BEATS[atkEl] === defEl) return STRONG;
   if (BEATS[defEl] === atkEl) return WEAK;
@@ -106,87 +112,87 @@ function tickBuffs(buffs: Buffs): void {
 }
 
 interface Hit { dmg: number; crit: boolean; eff: number }
-function strike(power: number, atk: number, def: number, atkEl: Element | null, defEl: Element | null, extra: number, rand: Rand): Hit {
+function strike(power: number, atk: number, def: number, atkEl: WeaponClass | null, defEl: WeaponClass | null, extra: number, rand: Rand): Hit {
   const eff = effectiveness(atkEl, defEl);
   const crit = rand() < CRIT_CHANCE;
   const dmg = calcDamage(power, atk, def, rand(), eff * (crit ? CRIT_MULT : 1) * extra);
   return { dmg, crit, eff };
 }
-const flavor = (h: Hit) => `${h.crit ? ' Critical!' : ''}${h.eff > 1 ? ' Super effective!' : h.eff < 1 ? ' Not very effective.' : ''}`;
+const flavor = (h: Hit) => `${h.crit ? ' Critical!' : ''}${h.eff > 1 ? ' Strong!' : h.eff < 1 ? ' Weak.' : ''}`;
 const STAT_NAME: Record<BuffStat, string> = { atk: 'ATK', def: 'DEF' };
 
-export function canAct(b: BattleState | null, p: Partner | null, a: Action, bag: Partial<Record<ItemId, number>>): boolean {
+export function canAct(b: BattleState | null, p: Hero | null, a: Action, bag: Partial<Record<ItemId, number>>): boolean {
   if (!b || !p || b.over) return false;
   if (a.kind === 'guard') return true;
-  if (a.kind === 'skill') return p.skills.includes(a.id) && p.mp >= SKILLS[a.id].mp;
+  if (a.kind === 'part') return partsOf(p).includes(a.id) && p.energy >= PARTS[a.id].energy;
   return (bag[a.id] ?? 0) > 0 && ITEMS[a.id].kind !== 'gear';
 }
 
 /**
- * Resolves one full turn: partner action, foe's telegraphed move, end-of-turn upkeep, next intent.
+ * Resolves one full turn: hero action, foe's telegraphed move, end-of-turn upkeep, next intent.
  * Mutates b and p. Caller checks canAct and removes spent items from the bag.
  */
-export function takeTurn(b: BattleState, p: Partner, a: Action, rand: Rand): void {
-  const me = CREATURES[p.id].name, e = ENEMIES[b.enemy];
+export function takeTurn(b: BattleState, p: Hero, a: Action, rand: Rand): void {
+  const e = ENEMIES[b.enemy];
   b.turn++;
   b.bagOpen = false;
   b.log = [];
-  // 1. partner acts
+  // 1. hero acts
   if (a.kind === 'guard') {
     b.guarding = true;
-    p.mp = Math.min(p.maxMp, p.mp + GUARD_MP);
-    b.log.push(`${me} braces for impact.`);
+    p.energy = Math.min(p.maxEnergy, p.energy + GUARD_ENERGY);
+    b.log.push(`You brace for impact.`);
   } else if (a.kind === 'item') {
     const it = ITEMS[a.id];
     if (it.kind === 'heal') {
       const before = p.hp; p.hp = Math.min(p.maxHp, p.hp + it.amount);
-      b.log.push(`Used ${it.name}. ${me} recovered ${p.hp - before} HP.`);
+      b.log.push(`Used ${it.name}. You repaired ${p.hp - before} HP.`);
     } else {
-      const before = p.mp; p.mp = Math.min(p.maxMp, p.mp + it.amount);
-      b.log.push(`Used ${it.name}. ${me} recovered ${p.mp - before} MP.`);
+      const before = p.energy; p.energy = Math.min(p.maxEnergy, p.energy + it.amount);
+      b.log.push(`Used ${it.name}. You recharged ${p.energy - before} battery.`);
     }
   } else {
-    const sk: (typeof SKILLS)[SkillId] = SKILLS[a.id];
-    p.mp -= sk.mp;
+    const sk: (typeof PARTS)[PartId] = PARTS[a.id];
+    p.energy -= sk.energy;
     if (sk.kind === 'heal') {
       const before = p.hp; p.hp = Math.min(p.maxHp, p.hp + sk.power);
-      b.log.push(`${me} used ${sk.name} and recovered ${p.hp - before} HP.`);
+      b.log.push(`Your ${sk.name} repaired ${p.hp - before} HP.`);
     } else if (sk.kind === 'attack') {
-      const h = strike(sk.power, p.atk * stageMult(b.myBuffs.atk), e.def * stageMult(b.foeBuffs.def), sk.element, e.element, 1, rand);
+      const h = strike(sk.power, p.atk * stageMult(b.myBuffs.atk), e.def * stageMult(b.foeBuffs.def), sk.weapon, e.weapon, 1, rand);
       b.foeHp = Math.max(0, b.foeHp - h.dmg);
-      b.log.push(`${me} used ${sk.name}! ${h.dmg} damage.${flavor(h)}`);
+      b.log.push(`${sk.name}: ${h.dmg} damage.${flavor(h)}`);
       if ('drain' in sk && sk.drain) {
         const before = p.hp; p.hp = Math.min(p.maxHp, p.hp + Math.floor(h.dmg * sk.drain));
-        if (p.hp > before) b.log.push(`${me} sipped back ${p.hp - before} HP.`);
+        if (p.hp > before) b.log.push(`You weld on ${p.hp - before} HP of scrap.`);
       }
     } else {
-      b.log.push(`${me} used ${sk.name}!`);
+      b.log.push(`${sk.name} engaged!`);
     }
     if ('buff' in sk && sk.buff) {
       addBuff(b.myBuffs, sk.buff.stat, sk.buff.stages);
-      b.log.push(`${me}'s ${STAT_NAME[sk.buff.stat]} rose!`);
+      b.log.push(`Your ${STAT_NAME[sk.buff.stat]} rose!`);
     }
   }
   if (b.foeHp === 0) {
     b.over = 'win';
-    b.log.push(`The ${e.name} is beaten!`);
+    b.log.push(`${e.name} is knocked out!`);
     return;
   }
-  // 2. rage check (boss)
+  // 2. overdrive check (boss)
   const rage = 'enrage' in e ? e.enrage : undefined;
   if (rage && !b.enraged && b.foeHp < b.foeMaxHp * rage.belowPct) {
     b.enraged = true;
     addBuff(b.foeBuffs, rage.stat, rage.stages, PERMANENT);
-    b.log.push(`The ${e.name} is enraged! ${STAT_NAME[rage.stat]} up!`);
+    b.log.push(`${e.name} goes into overdrive! ${STAT_NAME[rage.stat]} up!`);
   }
   // 3. foe does what it telegraphed
   const mv: (typeof ENEMY_MOVES)[EnemyMoveId] = ENEMY_MOVES[b.intent];
   if (mv.kind === 'attack') {
-    const h = strike(mv.power, e.atk * stageMult(b.foeBuffs.atk), p.def * stageMult(b.myBuffs.def), mv.element,
-      CREATURES[p.id].element, b.guarding ? GUARD_MULT : 1, rand);
+    const h = strike(mv.power, e.atk * stageMult(b.foeBuffs.atk), p.def * stageMult(b.myBuffs.def), mv.weapon,
+      classOf(p), b.guarding ? GUARD_MULT : 1, rand);
     p.hp = Math.max(0, p.hp - h.dmg);
-    b.log.push(`${e.name} used ${mv.name}! ${h.dmg} damage${b.guarding ? ' (guarded)' : ''}.${flavor(h)}`);
-    if (p.hp === 0) { b.over = 'lose'; b.log.push(`${me} is worn out...`); return; }
+    b.log.push(`${e.name}'s ${mv.name}: ${h.dmg} damage${b.guarding ? ', guarded' : ''}.${flavor(h)}`);
+    if (p.hp === 0) { b.over = 'lose'; b.log.push(`You shut down...`); return; }
   } else if (mv.kind === 'buff' && 'buff' in mv) {
     addBuff(b.foeBuffs, mv.buff.stat, mv.buff.stages);
     b.log.push(`${e.name} used ${mv.name}! Its ${STAT_NAME[mv.buff.stat]} rose.`);
@@ -195,18 +201,18 @@ export function takeTurn(b: BattleState, p: Partner, a: Action, rand: Rand): voi
   }
   // 4. upkeep
   b.guarding = false;
-  p.mp = Math.min(p.maxMp, p.mp + MP_REGEN);
+  p.energy = Math.min(p.maxEnergy, p.energy + ENERGY_REGEN);
   tickBuffs(b.myBuffs);
   tickBuffs(b.foeBuffs);
   b.intent = nextIntent(b, rand);
 }
 
-export const skillLabel = (id: SkillId) => {
-  const s = SKILLS[id];
-  return s.mp ? `${s.name} · ${s.mp} MP` : s.name;
+export const partLabel = (id: PartId) => {
+  const s = PARTS[id];
+  return s.energy ? `${s.name} ${s.energy}⚡` : s.name;
 };
 
-/** Short text for the foe's next move, e.g. "Thorn Spray (big) ~12". */
+/** Short text for the foe's next move, e.g. "Nail Volley (big)". */
 export function intentLabel(b: BattleState): string {
   return ENEMY_MOVES[b.intent].intent;
 }

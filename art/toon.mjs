@@ -123,9 +123,11 @@ function shade(base, n, mat) {
 
 /**
  * Render parts to an RGBA buffer.
+ * holdout: the first N parts only block the view and cast outlines; their own pixels are left out. Used to
+ * render an add-on (such as an arm part) as a separate layer that fits exactly over the body sprite.
  * view: { w, h, yaw, pitch, scale (px per world unit), originX, originY (px where world (0,0,0) lands) }
  */
-export function render(parts, view, ss = 3) {
+export function render(parts, view, ss = 3, holdout = 0) {
   const W = view.w * ss, H = view.h * ss, N = W * H;
   const depth = new Float32Array(N).fill(-Infinity);
   const colR = new Uint8ClampedArray(N), colG = new Uint8ClampedArray(N), colB = new Uint8ClampedArray(N);
@@ -134,6 +136,7 @@ export function render(parts, view, ss = 3) {
   const toView = (v) => apply(rx, apply(ry, v));
   const k = view.scale * ss, ox = view.originX * ss, oy = view.originY * ss;
 
+  let bx0 = W, bx1 = -1, by0 = H, by1 = -1; // drawn area, so the outline pass can skip empty space
   parts.forEach((part, id) => {
     for (const t of partTris(part, id)) {
       const vv = t.v.map(toView), nn = t.n.map(toView);
@@ -153,6 +156,7 @@ export function render(parts, view, ss = 3) {
         if (z <= depth[i]) continue;
         const n = norm([0, 1, 2].map((j) => w0 * nn[0][j] + w1 * nn[1][j] + w2 * nn[2][j]));
         const c = shade(t.col, n, t.mat);
+        if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y;
         depth[i] = z; ids[i] = id; colR[i] = c[0]; colG[i] = c[1]; colB[i] = c[2];
       }
     }
@@ -164,20 +168,20 @@ export function render(parts, view, ss = 3) {
   for (let dy = -ri; dy <= ri; dy++) for (let dx = -ri; dx <= ri; dx++) if (dx * dx + dy * dy <= R2 && (dx || dy)) offs.push([dx, dy]);
   const outA = new Uint8ClampedArray(N), outR = new Uint8ClampedArray(N), outG = new Uint8ClampedArray(N), outB = new Uint8ClampedArray(N);
   const ink = LOOK.ink;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = y * W + x, d = depth[i], empty = ids[i] < 0;
+  for (let y = Math.max(0, by0 - ri); y <= Math.min(H - 1, by1 + ri); y++) for (let x = Math.max(0, bx0 - ri); x <= Math.min(W - 1, bx1 + ri); x++) {
+    const i = y * W + x, d = depth[i], empty = ids[i] < 0, held = ids[i] < holdout;
     let edge = false;
     for (const [dx, dy] of offs) {
       const X = x + dx, Y = y + dy;
       if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
       const j = Y * W + X;
-      if (ids[j] < 0) continue;
+      if (ids[j] < 0 || (held && ids[j] < holdout)) continue; // body-on-body lines belong to the body sheet
       if (empty || (ids[j] !== ids[i] && depth[j] - d > LOOK.depthEdge)) { edge = true; break; }
     }
     if (edge) {
       const c = empty ? ink : mix([colR[i], colG[i], colB[i]], ink, 0.72);
       outR[i] = c[0]; outG[i] = c[1]; outB[i] = c[2]; outA[i] = 255;
-    } else if (!empty) { outR[i] = colR[i]; outG[i] = colG[i]; outB[i] = colB[i]; outA[i] = 255; }
+    } else if (!held) { outR[i] = colR[i]; outG[i] = colG[i]; outB[i] = colB[i]; outA[i] = 255; }
   }
 
   // Box-filter downsample with premultiplied alpha.

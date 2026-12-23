@@ -8,9 +8,9 @@ export default defineConfig(({ command }) => ({
       registerType: 'autoUpdate',
       includeAssets: ['icon-192.png', 'icon-512.png', 'sprites/*.png'],
       manifest: {
-        name: 'Capsule Lab',
-        short_name: 'Capsule Lab',
-        description: 'Climb a 5-floor tower with your partner creature.',
+        name: 'Second Spark',
+        short_name: 'Second Spark',
+        description: 'Wake up as a tin robot, bolt on what you find, and fight through twelve rounds.',
         theme_color: '#1d2433',
         background_color: '#1d2433',
         display: 'standalone',
