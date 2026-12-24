@@ -3,7 +3,7 @@ import { ENEMIES, type EnemyId } from '../data/enemies';
 import { ITEMS, type Item, type ItemId } from '../data/items';
 import { PARTS, PART_POOL, STARTERS, type PartId, type StarterId } from '../data/parts';
 import { BATTLE_REWARD, BOSS, ENEMY_TIERS, LEVEL_UP, REST, ROOM_LABEL, SHOP, TOWER, TREASURE } from '../data/tower';
-import { canAct, startBattle, takeTurn, type Action, type BattleState, type Hero } from './battle';
+import { canAct, startBattle, takeTurn, type Action, type BattleState, type Hero, type TurnEvent } from './battle';
 import { generateMap, type Room } from './map';
 import { nextRandom } from './rng';
 
@@ -164,13 +164,14 @@ export function canUsePart(s: RunState, id: PartId): boolean {
   return canAct(s.battle, s.hero, { kind: 'part', id }, s.bag);
 }
 
-export function act(s: RunState, a: Action): void {
-  if (s.phase !== 'battle' || !canAct(s.battle, s.hero, a, s.bag)) return;
+/** Plays one battle turn and returns what happened (empty if the action is not allowed). */
+export function act(s: RunState, a: Action): TurnEvent[] {
+  if (s.phase !== 'battle' || !canAct(s.battle, s.hero, a, s.bag)) return [];
   if (a.kind === 'item') {
     s.bag[a.id] = itemCount(s, a.id) - 1;
     if (!s.bag[a.id]) delete s.bag[a.id];
   }
-  takeTurn(s.battle!, s.hero, a, () => rand(s));
+  return takeTurn(s.battle!, s.hero, a, () => rand(s));
 }
 
 export const usePart = (s: RunState, id: PartId) => act(s, { kind: 'part', id });

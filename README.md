@@ -87,6 +87,22 @@ All numbers live in `src/data/` and `src/logic/battle.ts` (constants). `tests/si
 ## 2.5D art
 All robots are original low-poly models (`art/models.mjs`) rendered offline to cel-shaded sprite sheets by a small dependency-free toon renderer (`art/toon.mjs`): 3 light bands, cool shadows, rim light, ink outlines, 3x supersampling, fixed 3/4 camera. The hero is one body sheet plus one layer sheet per part; layers are rendered with the body as a cut-out mask, so the game just stacks them. Layout and camera are in `src/data/sprites.ts`. After editing a model run `npm run sprites` (or `npm run sprites -- heroBody malletArm` for some of them) and commit the PNGs. A change to the hero's body means re-rendering its layers too. Asset sources and licenses: [CREDITS.md](CREDITS.md).
 
+## Sound and music
+Everything is synthesized in the browser with Web Audio from the tables in `src/data/audio.ts`. There are no audio files, so nothing to download or license, and it works offline.
+
+| Screen | Track |
+|---|---|
+| Wake up | `wake`, 84 bpm, music box |
+| Map, salvage, reward | `road`, 116 bpm |
+| Battle | `battle`, 150 bpm, metal clanks in the beat |
+| Grand final | `boss`, 156 bpm, 12% faster in overdrive |
+| Parts shop / pit stop | `shop`, 108 bpm swing / `rest`, 80 bpm waltz |
+| Victory / shutdown | `victory` / `defeat`, play once |
+
+Hammers clang, spinners grind, flippers hiss and thud; heavy moves (power 14+) add a boom. The foe's reply sounds 0.45 s after your action. `takeTurn` returns a list of turn events, and `src/logic/audio.ts` (pure, tested) turns events and state changes into sounds. `src/ui/audio.ts` plays them.
+
+The speaker button sets music and sounds separately (Off / Low / Mid / High), saved under its own versioned localStorage key. Audio starts on the first tap, as iOS requires. Where Safari supports `navigator.audioSession`, the game asks for the `ambient` type, which is meant to respect the silent switch and mix with your own music.
+
 ## Dev
 ```
 npm install
@@ -99,8 +115,9 @@ Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.
 ## Layout
 | Path | What |
 |---|---|
-| `src/data/` | Tables: hero and slots, parts, items, enemies, narrator lines, bracket rounds |
-| `src/logic/` | Pure, deterministic run, battle, map and narrator logic, versioned save (v5) |
+| `src/data/` | Tables: hero and slots, parts, items, enemies, narrator lines, bracket rounds, music and sounds |
+| `src/logic/` | Pure, deterministic run, battle, map, narrator and sound-cue logic, versioned save (v5) |
 | `src/ui/draw.ts` | Canvas 2D rendering |
+| `src/ui/audio.ts` | Web Audio synth and note scheduler |
 | `src/main.ts` | Input, DOM panel, 60 Hz fixed-timestep loop |
 | `tests/` | Vitest unit tests |

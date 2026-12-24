@@ -58,6 +58,11 @@ export interface BattleState {
 }
 
 export type Action = { kind: 'part'; id: PartId } | { kind: 'item'; id: ItemId } | { kind: 'guard' };
+/** What happened during a turn, in order. Returned by takeTurn for sound (and later animation); never saved. */
+export type TurnEvent = { who: 'me' | 'foe' } & (
+  | { kind: 'hit'; weapon: WeaponClass | null; power: number; crit: boolean; eff: number; guarded: boolean }
+  | { kind: 'heal' | 'charge' | 'guard' | 'buff' | 'windUp' | 'rage' | 'down' }
+);
 /** Seeded random source in [0, 1). Battle code never calls Math.random. */
 export type Rand = () => number;
 
@@ -130,9 +135,10 @@ export function canAct(b: BattleState | null, p: Hero | null, a: Action, bag: Pa
 
 /**
  * Resolves one full turn: hero action, foe's telegraphed move, end-of-turn upkeep, next intent.
- * Mutates b and p. Caller checks canAct and removes spent items from the bag.
+ * Mutates b and p, returns what happened. Caller checks canAct and removes spent items from the bag.
  */
-export function takeTurn(b: BattleState, p: Hero, a: Action, rand: Rand): void {
+export function takeTurn(b: BattleState, p: Hero, a: Action, rand: Rand): TurnEvent[] {
+  const ev: TurnEvent[] = [];
   const e = ENEMIES[b.enemy];
   b.turn++;
   b.bagOpen = false;
@@ -142,14 +148,17 @@ export function takeTurn(b: BattleState, p: Hero, a: Action, rand: Rand): void {
     b.guarding = true;
     p.energy = Math.min(p.maxEnergy, p.energy + GUARD_ENERGY);
     b.log.push(`You brace for impact.`);
+    ev.push({ who: 'me', kind: 'guard' });
   } else if (a.kind === 'item') {
     const it = ITEMS[a.id];
     if (it.kind === 'heal') {
       const before = p.hp; p.hp = Math.min(p.maxHp, p.hp + it.amount);
       b.log.push(`Used ${it.name}. You repaired ${p.hp - before} HP.`);
+      ev.push({ who: 'me', kind: 'heal' });
     } else {
       const before = p.energy; p.energy = Math.min(p.maxEnergy, p.energy + it.amount);
       b.log.push(`Used ${it.name}. You recharged ${p.energy - before} battery.`);
+      ev.push({ who: 'me', kind: 'charge' });
     }
   } else {
     const sk: (typeof PARTS)[PartId] = PARTS[a.id];
@@ -157,13 +166,15 @@ export function takeTurn(b: BattleState, p: Hero, a: Action, rand: Rand): void {
     if (sk.kind === 'heal') {
       const before = p.hp; p.hp = Math.min(p.maxHp, p.hp + sk.power);
       b.log.push(`Your ${sk.name} repaired ${p.hp - before} HP.`);
+      ev.push({ who: 'me', kind: 'heal' });
     } else if (sk.kind === 'attack') {
       const h = strike(sk.power, p.atk * stageMult(b.myBuffs.atk), e.def * stageMult(b.foeBuffs.def), sk.weapon, e.weapon, 1, rand);
       b.foeHp = Math.max(0, b.foeHp - h.dmg);
       b.log.push(`${sk.name}: ${h.dmg} damage.${flavor(h)}`);
+      ev.push({ who: 'me', kind: 'hit', weapon: sk.weapon, power: sk.power, crit: h.crit, eff: h.eff, guarded: false });
       if ('drain' in sk && sk.drain) {
         const before = p.hp; p.hp = Math.min(p.maxHp, p.hp + Math.floor(h.dmg * sk.drain));
-        if (p.hp > before) b.log.push(`You weld on ${p.hp - before} HP of scrap.`);
+        if (p.hp > before) { b.log.push(`You weld on ${p.hp - before} HP of scrap.`); ev.push({ who: 'me', kind: 'heal' }); }
       }
     } else {
       b.log.push(`${sk.name} engaged!`);
@@ -171,12 +182,14 @@ export function takeTurn(b: BattleState, p: Hero, a: Action, rand: Rand): void {
     if ('buff' in sk && sk.buff) {
       addBuff(b.myBuffs, sk.buff.stat, sk.buff.stages);
       b.log.push(`Your ${STAT_NAME[sk.buff.stat]} rose!`);
+      ev.push({ who: 'me', kind: 'buff' });
     }
   }
   if (b.foeHp === 0) {
     b.over = 'win';
     b.log.push(`${e.name} is knocked out!`);
-    return;
+    ev.push({ who: 'foe', kind: 'down' });
+    return ev;
   }
   // 2. overdrive check (boss)
   const rage = 'enrage' in e ? e.enrage : undefined;
@@ -184,6 +197,7 @@ export function takeTurn(b: BattleState, p: Hero, a: Action, rand: Rand): void {
     b.enraged = true;
     addBuff(b.foeBuffs, rage.stat, rage.stages, PERMANENT);
     b.log.push(`${e.name} goes into overdrive! ${STAT_NAME[rage.stat]} up!`);
+    ev.push({ who: 'foe', kind: 'rage' });
   }
   // 3. foe does what it telegraphed
   const mv: (typeof ENEMY_MOVES)[EnemyMoveId] = ENEMY_MOVES[b.intent];
@@ -192,12 +206,15 @@ export function takeTurn(b: BattleState, p: Hero, a: Action, rand: Rand): void {
       classOf(p), b.guarding ? GUARD_MULT : 1, rand);
     p.hp = Math.max(0, p.hp - h.dmg);
     b.log.push(`${e.name}'s ${mv.name}: ${h.dmg} damage${b.guarding ? ', guarded' : ''}.${flavor(h)}`);
-    if (p.hp === 0) { b.over = 'lose'; b.log.push(`You shut down...`); return; }
+    ev.push({ who: 'foe', kind: 'hit', weapon: mv.weapon, power: mv.power, crit: h.crit, eff: h.eff, guarded: b.guarding });
+    if (p.hp === 0) { b.over = 'lose'; b.log.push(`You shut down...`); ev.push({ who: 'me', kind: 'down' }); return ev; }
   } else if (mv.kind === 'buff' && 'buff' in mv) {
     addBuff(b.foeBuffs, mv.buff.stat, mv.buff.stages);
     b.log.push(`${e.name} used ${mv.name}! Its ${STAT_NAME[mv.buff.stat]} rose.`);
+    ev.push({ who: 'foe', kind: 'buff' });
   } else {
     b.log.push(`${e.name} is ${mv.intent.toLowerCase()}`);
+    ev.push({ who: 'foe', kind: 'windUp' });
   }
   // 4. upkeep
   b.guarding = false;
@@ -205,6 +222,7 @@ export function takeTurn(b: BattleState, p: Hero, a: Action, rand: Rand): void {
   tickBuffs(b.myBuffs);
   tickBuffs(b.foeBuffs);
   b.intent = nextIntent(b, rand);
+  return ev;
 }
 
 export const partLabel = (id: PartId) => {

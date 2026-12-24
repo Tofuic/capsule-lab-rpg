@@ -1,7 +1,7 @@
 import { ENEMY_MOVES } from '../src/data/enemies';
 import { ITEMS, type ItemId } from '../src/data/items';
 import { PARTS, type PartId, type StarterId } from '../src/data/parts';
-import { effectiveness, partsOf } from '../src/logic/battle';
+import { effectiveness, partsOf, type TurnEvent } from '../src/logic/battle';
 import { ENEMIES } from '../src/data/enemies';
 import type { Room } from '../src/logic/map';
 import {
@@ -10,7 +10,7 @@ import {
 } from '../src/logic/run';
 
 /** A simple, reasonable player: heal when low, guard big hits when hurt, else strongest affordable attack. */
-export function autoTurn(s: RunState): void {
+export function autoTurn(s: RunState): TurnEvent[] {
   const b = s.battle!, p = s.hero;
   const mv = ENEMY_MOVES[b.intent];
   if (p.hp < p.maxHp * 0.35 && (s.bag.repairKit ?? 0) > 0) return act(s, { kind: 'item', id: 'repairKit' });
