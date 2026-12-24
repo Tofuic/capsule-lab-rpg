@@ -11,11 +11,11 @@ import {
   newRun, nextRooms, replaces, rest, roomTitle, slotLabel, finalPit, takeScrap, takeLoot, takePart, takeStarter, lootPicks, toggleBag, update, useItem,
   usePart, type Phase, type RunState,
 } from './logic/run';
-import { deckRects, deckTiles, hitNearest, hitRect, pickRects, SHOP_SLOTS, VIEW_W, itemInfo, partInfo, tileInfo, viewH, type Info, type Rect, type TileAct } from './logic/deck';
+import { SWAP_GO, SWAP_KEEP, deckRects, deckTiles, swapPreview, hitNearest, hitRect, pickRects, SHOP_SLOTS, VIEW_W, itemInfo, partInfo, tileInfo, viewH, type Info, type Rect, type TileAct } from './logic/deck';
 import { NARRATOR } from './data/narrator';
 import { narrate } from './logic/narrator';
 import { load, store } from './logic/save';
-import { STARTER_SPOTS, SCRAP, MAP_HIT_R, roomPos, drawBattle, drawDeck, drawInfo, drawTapped, drawEnd, drawMap, drawPick, drawRest, drawReward, drawShop } from './ui/draw';
+import { STARTER_SPOTS, SCRAP, MAP_HIT_R, roomPos, drawBattle, drawDeck, drawInfo, drawSwap, drawTapped, drawEnd, drawMap, drawPick, drawRest, drawReward, drawShop } from './ui/draw';
 import { getPrefs, initAudio, playCues, setMusic, setPrefs } from './ui/audio';
 import { loadSprites } from './ui/sprites';
 
@@ -42,10 +42,14 @@ function perform(act: () => TurnEvent[] | void) {
 // UI-only selection state (not saved)
 let pickSel: StarterId | null = null;
 let shopNote: string | null = null;
+/** Swap card on screen: the part offered, its price in the shop, and what Swap does. */
+let swap: { id: PartId; price: number | null; go: () => void } | null = null;
+/** Fits a part at once if its slot is free; otherwise asks first. */
+const fit = (id: PartId, price: number | null, go: () => void) => { if (replaces(state, id)) swap = { id, price, go }; else go(); };
 /** One tap buys or takes things, so a double tap must not carry over into the scene that just opened. */
 const TAP_LOCK_MS = 350;
 let lockUntil = 0;
-const sceneKey = () => `${state.phase}${state.battle?.over ?? ''}`;
+const sceneKey = () => `${state.phase}${state.battle?.over ?? ''}${swap?.id ?? ''}`;
 
 let scale = 1;
 /** Px kept free below the canvas for the text panel. Scenes whose choices are all on the canvas need less. */
@@ -79,6 +83,10 @@ const held = () => !!press?.hot.info && performance.now() - press.since >= HOLD_
 
 /** Everything touchable in the current scene. The map is handled in hotAt, by distance. */
 function hotspots(): Hot[] {
+  if (swap) {
+    const { go } = swap;
+    return [{ r: SWAP_KEEP, info: null, act: () => { swap = null; } }, { r: SWAP_GO, info: null, act: () => { swap = null; go(); } }];
+  }
   const tiles = deckTiles(state), rects = deckRects(tiles.length, state.phase);
   return [...sceneSpots(), ...tiles.map((t, i): Hot => ({ r: rects[i], info: tileInfo(state, t), act: t.off ? null : () => play(t.act) }))];
 }
@@ -91,19 +99,21 @@ function sceneSpots(): Hot[] {
       info: slot.kind === 'part' ? partInfo(s, slot.id as PartId) : itemInfo(slot.id as ItemId),
       act: () => {
         shopNote = canBuy(s, i) ? null : `${slotLabel(slot)} costs ${SCRAP} ${slot.price}. You need ${slot.price - s.scrap} more.`;
-        buy(s, i);
+        if (shopNote) return;
+        if (slot.kind === 'part') fit(slot.id as PartId, slot.price, () => buy(s, i));
+        else buy(s, i);
       },
     }]));
     case 'reward': {
       const { offers } = s.reward!, rects = pickRects(offers.length + 1);
       return [
-        ...offers.map((id, i): Hot => ({ r: rects[i], info: partInfo(s, id), act: () => takePart(s, id) })),
+        ...offers.map((id, i): Hot => ({ r: rects[i], info: partInfo(s, id), act: () => fit(id, null, () => takePart(s, id)) })),
         { r: rects[offers.length], info: SCRAP_INFO, act: () => takeScrap(s) },
       ];
     }
     case 'treasure': {
       const l = s.loot!, picks = lootPicks(s), rects = pickRects(picks.length);
-      return picks.map((k, i) => ({ r: rects[i], info: k === 'part' ? partInfo(s, l.part!) : k === 'gear' ? itemInfo(l.gear) : SCRAP_INFO, act: () => takeLoot(s, k) }));
+      return picks.map((k, i) => ({ r: rects[i], info: k === 'part' ? partInfo(s, l.part!) : k === 'gear' ? itemInfo(l.gear) : SCRAP_INFO, act: () => (k === 'part' ? fit(l.part!, null, () => takeLoot(s, k)) : takeLoot(s, k)) }));
     }
     default: return [];
   }
@@ -190,11 +200,12 @@ function restart() {
   state = newRun(seed());
   pickSel = null;
   shopNote = null;
+  swap = null;
 }
 
 const esc = (s: string) => s.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]!);
 const box = (inner: string) => `<div class="box">${inner}</div>`;
-const hint = (what: string) => `<div class="hint">${what} · Hold for details</div>`;
+const hint = (what: string) => `<div class="hint">${swap ? 'Each body slot holds one part' : `${what} · Hold for details`}</div>`;
 const upgrades = () => (state.gear.length ? ` · Upgrades: ${state.gear.map((g) => ITEMS[g].name).join(', ')}` : '');
 
 function syncPanel() {
@@ -249,6 +260,8 @@ function draw() {
     default: drawEnd(ctx, s);
   }
   drawDeck(ctx, s);
+  const preview = swap && swapPreview(s, swap.id);
+  if (preview) drawSwap(ctx, preview, viewH(s.phase), s.tick, swap!.price);
   if (press && held()) drawInfo(ctx, press.hot.info!, press.hot.r, viewH(s.phase));
   else if (press?.hot.act) drawTapped(ctx, press.hot.r);
 }

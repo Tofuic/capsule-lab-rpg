@@ -47,7 +47,7 @@
 <line x1="174" y1="542" x2="174" y2="564" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
 <g><rect x="54" y="568" width="240" height="56" rx="8" fill="#FAEEDA" stroke="#854F0B" stroke-width="0.5"/>
 <text x="174" y="587" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="14" font-weight="500" fill="#633806">Fit the part you found</text>
-<text x="174" y="607" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#854F0B">4 slots; a full slot swaps</text></g>
+<text x="174" y="607" text-anchor="middle" dominant-baseline="central" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#854F0B">Full slot: compare, Swap or Keep</text></g>
 <path d="M 54 596 L 36 596 L 36 344 L 48 344" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
 <text x="28" y="470" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 28 470)" font-family="-apple-system,Segoe UI,Roboto,sans-serif" font-size="12" font-weight="400" fill="#5E5E5E">until B2</text>
 <line x1="174" y1="626" x2="174" y2="648" stroke="#878787" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>

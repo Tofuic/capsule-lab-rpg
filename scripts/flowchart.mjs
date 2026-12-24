@@ -38,7 +38,7 @@ export const FLOWS = {
       ['gray', 'Lab map, climbing up', 'Seeded: 3 columns, B9 to B2'],
       ['amber', 'Pick a linked room', '1-3 choices per floor'],
       ['teal', 'Battle, Storage, Shop, Repair', 'Win = level up + part or scrap', ['coral', 'Lights out', '0 HP, run ends']],
-      ['amber', 'Fit the part you found', '4 slots; a full slot swaps', null, { to: 3, label: 'until B2' }],
+      ['amber', 'Fit the part you found', 'Full slot: compare, Swap or Keep', null, { to: 3, label: 'until B2' }],
       ['teal', 'B1 · Last repair bay', 'All routes merge, full repair'],
       ['teal', 'G · Exit gate', 'Grand Compactor boss', ['coral', 'Lights out', '0 HP, run ends']],
       ['gray', 'Out at ground level', 'You escaped, see your build'],

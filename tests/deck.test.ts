@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PARTS, type PartId } from '../src/data/parts';
-import { BAR_H, BATTLE_H, SHOP_SLOTS, VIEW_W, deckTiles, deckRects, hitNearest, hitRect, partInfo, pickRects, tileInfo, type Rect } from '../src/logic/deck';
+import { BAR_H, BATTLE_H, SHOP_SLOTS, VIEW_W, deckTiles, deckRects, hitNearest, hitRect, partInfo, pickRects, slotTag, swapPreview, tileInfo, type Rect } from '../src/logic/deck';
 import { enterRoom, newRun, takeStarter, toggleBag, type RunState } from '../src/logic/run';
 
 /** A run in its first battle with every body slot filled. */
@@ -76,5 +76,36 @@ describe('hold info', () => {
     for (const id of Object.keys(PARTS) as PartId[]) expect(partInfo(s, id).lines).toContain(PARTS[id].desc);
     expect(partInfo(s, 'sledgeArm').lines).toContain('Replaces your Drum Spinner.');
     expect(partInfo(s, 'drumSpinner').lines.join(' ')).not.toContain('Replaces');
+  });
+});
+
+describe('swapping a part', () => {
+  it('tags a part with its slot and what is in it', () => {
+    const s = fullBattle();
+    expect(slotTag(s, 'sledgeArm')).toEqual({ slot: 'Left arm', note: 'replaces Drum Spinner', swap: true });
+    s.hero.slots.left = null;
+    expect(slotTag(s, 'sledgeArm')).toEqual({ slot: 'Left arm', note: 'empty slot', swap: false });
+    expect(swapPreview(s, 'sledgeArm')).toBeNull();
+  });
+  it('shows what gets better and what gets worse', () => {
+    const s = fullBattle();
+    expect(swapPreview(s, 'flywheel')!.rows).toEqual([
+      { label: 'Power', old: '12', next: '10', better: -1, dir: -1 },
+      { label: 'ATK boost', old: 'none', next: '+1', better: 1, dir: 1 },
+      { label: 'Battery use', old: '3⚡', next: '4⚡', better: -1, dir: 1 },
+      { label: 'Class', old: 'Spinner', next: 'Spinner', better: 0, dir: 0 },
+    ]);
+    expect(swapPreview(s, 'repairArm')!.rows.map((r) => [r.label, r.better])).toEqual([['Repair', 1], ['ATK boost', -1], ['Battery use', -1]]);
+  });
+  it('has something to compare for every pair that can swap, and fits the card', () => {
+    const s = fullBattle(), ids = Object.keys(PARTS) as PartId[];
+    for (const old of ids) for (const id of ids) {
+      const slot = PARTS[old].slot;
+      if (!slot || old === id || PARTS[id].slot !== slot) continue;
+      s.hero.slots[slot] = old;
+      const { rows } = swapPreview(s, id)!;
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.length).toBeLessThanOrEqual(5);
+    }
   });
 });

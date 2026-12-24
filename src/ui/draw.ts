@@ -9,7 +9,7 @@ import { ENEMY_MOVES, type EnemyId } from '../data/enemies';
 import type { Buffs, Hero } from '../logic/battle';
 import { NARRATOR } from '../data/narrator';
 import type { SpriteId } from '../data/sprites';
-import { SHOP_SLOTS, VIEW_H, VIEW_W, deckTiles, viewH, deckRects, pickRects, type Info, type Rect, type Tile } from '../logic/deck';
+import { SHOP_SLOTS, SWAP_CARD, SWAP_GO, SWAP_KEEP, VIEW_H, VIEW_W, deckTiles, viewH, deckRects, pickRects, slotTag, type Info, type Rect, type SwapPreview, type Tile } from '../logic/deck';
 import { drawSprite } from './sprites';
 
 type Ctx = CanvasRenderingContext2D;
@@ -21,9 +21,9 @@ function rr(c: Ctx, x: number, y: number, w: number, h: number, r: number) {
   c.beginPath();
   c.roundRect(x, y, w, h, r);
 }
-function text(c: Ctx, s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'center', bold = true) {
+function text(c: Ctx, s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'center', bold = true, maxW?: number) {
   c.fillStyle = color; c.font = `${bold ? 'bold ' : ''}${size}px -apple-system, sans-serif`;
-  c.textAlign = align; c.textBaseline = 'middle'; c.fillText(s, x, y);
+  c.textAlign = align; c.textBaseline = 'middle'; c.fillText(s, x, y, maxW);
 }
 
 function floorTag(c: Ctx, s: RunState) {
@@ -440,6 +440,42 @@ export function drawInfo(c: Ctx, info: Info, r: Rect, height: number) {
   lines.forEach((l, i) => text(c, l, x + 16, y + 46 + i * LH, 15, '#46506a', 'left', false));
 }
 
+/** Body slot and what is in it: amber when the part would push another one out, green when the slot is free. */
+function drawSlotTag(c: Ctx, s: RunState, id: PartId, cx: number, y: number, w: number, tall = false) {
+  const t = slotTag(s, id), lines = tall && t.swap ? [t.note.slice(0, 8), t.note.slice(9)] : [t.note]; // "replaces" + name
+  c.fillStyle = '#141a2bd9'; rr(c, cx - w / 2, y, w, tall ? 48 : 32, 7); c.fill();
+  text(c, t.slot, cx, y + 10, 11.5, '#ffffff', 'center', true, w - 6);
+  lines.forEach((l, i) => text(c, l, cx, y + 24 + i * 14, tall ? 12 : 11, t.swap ? '#ffc35a' : '#7fe3a8', 'center', true, w - 6));
+}
+
+/** Old and new part side by side, over the dimmed scene, with Keep and Swap. price is set in the shop. */
+export function drawSwap(c: Ctx, p: SwapPreview, height: number, tick: number, price: number | null) {
+  c.fillStyle = '#0b0f1ab8'; c.fillRect(0, 0, VIEW_W, height);
+  const { x, y, w, h } = SWAP_CARD, lx = SWAP_KEEP.x + SWAP_KEEP.w / 2, rx = SWAP_GO.x + SWAP_GO.w / 2, mid = VIEW_W / 2;
+  card(c, x, y, w, h);
+  // green = better, red = worse; the arrow is the way the number moves
+  text(c, `${p.slot}: swap parts?`, mid, y + 21, 18, '#24283a');
+  for (const [cx, id, tag, fill] of [[lx, p.old, 'Now', '#e4e0d6'], [rx, p.next, 'New', '#fff0c2']] as const) {
+    c.fillStyle = fill; rr(c, cx - 76, y + 40, 152, 84, 10); c.fill();
+    text(c, tag, cx - 66, y + 53, 12, '#5a6178', 'left');
+    partIcon(c, id, cx, y + 73, 23, tick);
+    text(c, PARTS[id].name, cx, y + 111, 15, '#24283a', 'center', true, 144);
+  }
+  c.fillStyle = '#24283a'; c.beginPath(); c.moveTo(mid - 8, y + 64); c.lineTo(mid + 9, y + 75); c.lineTo(mid - 8, y + 86); c.fill();
+  p.rows.forEach((r, i) => {
+    const ry = y + 143 + i * 24;
+    if (i % 2 === 0) { c.fillStyle = '#00000009'; c.fillRect(x + 8, ry - 12, w - 16, 24); }
+    text(c, r.old, lx - 24, ry, 15, '#46506a', 'center', true, 100);
+    text(c, r.label, mid, ry, 13, '#5a6178', 'center', false);
+    text(c, `${r.dir > 0 ? '▲ ' : r.dir < 0 ? '▼ ' : ''}${r.next}`, rx + 24, ry, 15, r.better > 0 ? '#1d7a48' : r.better < 0 ? '#b83228' : '#46506a', 'center', true, 100);
+  });
+  text(c, `Your ${PARTS[p.old].name} will be thrown away.`, mid, SWAP_KEEP.y - 16, 13, '#5a6178', 'center', false);
+  for (const [r, label, fill] of [[SWAP_KEEP, 'Keep', '#6b6f80'], [SWAP_GO, price === null ? 'Swap' : `Swap  ${SCRAP} ${price}`, '#2f8f6a']] as const) {
+    c.fillStyle = fill; rr(c, r.x, r.y, r.w, r.h, 10); c.fill();
+    text(c, label, r.x + r.w / 2, r.y + r.h / 2, 18, '#fff');
+  }
+}
+
 /** Brief highlight on whatever was just tapped. */
 export function drawTapped(c: Ctx, r: Rect) {
   c.fillStyle = '#ffffff55'; rr(c, r.x, r.y, r.w, r.h, 10); c.fill();
@@ -454,24 +490,27 @@ function product(c: Ctx, kind: 'item' | 'part', id: string, cx: number, cy: numb
 export function drawShop(c: Ctx, s: RunState) {
   garage(c, '#4b5675', '#3e4862', '#b7b4c4', '#a8a5b6');
   // steel shelving unit with an awning
-  const mx = 80, my = 50, mw = 200, mh = 340;
+  const mx = 42, my = 44, mw = 276, mh = 342;
   c.fillStyle = '#00000033'; rr(c, mx + 6, my + 10, mw, mh, 8); c.fill();
   c.fillStyle = '#3f6f8f'; rr(c, mx, my, mw, mh, 8); c.fill();
-  c.fillStyle = '#1e2a3a'; rr(c, mx + 14, my + 58, mw - 28, 222, 6); c.fill();
-  for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#f7f3ea' : '#e8643c'; c.beginPath(); c.roundRect(mx - 8 + i * 27, my - 6, 27, 48, [0, 0, 13, 13]); c.fill(); }
-  c.fillStyle = '#1d2433'; rr(c, mx + 28, my + 2, mw - 56, 26, 6); c.fill();
-  text(c, 'PARTS SHOP', mx + mw / 2, my + 15, 15, '#ffd34d');
-  c.fillStyle = '#8b98ae'; for (const y of [212, 316]) c.fillRect(mx + 14, y, mw - 28, 5);
+  c.fillStyle = '#1e2a3a'; rr(c, mx + 10, my + 56, mw - 20, 234, 6); c.fill();
+  for (let i = 0; i < 11; i++) { c.fillStyle = i % 2 ? '#f7f3ea' : '#e8643c'; c.beginPath(); c.roundRect(mx - 10.5 + i * 27, my - 4, 27, 48, [0, 0, 13, 13]); c.fill(); }
+  c.fillStyle = '#1d2433'; rr(c, mx + 62, my + 4, mw - 124, 26, 6); c.fill();
+  text(c, 'PARTS SHOP', mx + mw / 2, my + 17, 15, '#ffd34d');
+  c.fillStyle = '#8b98ae'; for (const y of [213, 327]) c.fillRect(mx + 10, y, mw - 20, 5);
   s.shop?.forEach((slot, i) => {
     const r = SHOP_SLOTS[i];
     const cx = r.x + r.w / 2, poor = !slot.sold && slot.price > s.scrap;
     c.fillStyle = slot.sold ? '#ffffff08' : '#ffffff1c'; rr(c, r.x, r.y, r.w, r.h, 8); c.fill();
     if (slot.sold) { text(c, 'SOLD', cx, r.y + r.h / 2, 13, '#8f9ab5'); return; }
     c.globalAlpha = poor ? 0.45 : 1;
-    product(c, slot.kind, slot.id, cx, r.y + 26, s.tick);
-    text(c, slotLabel(slot), cx, r.y + 59, 11, '#f3efe6');
-    c.fillStyle = poor ? '#c9cfdb' : '#ffd34d'; rr(c, r.x + 9, r.y + r.h - 25, r.w - 18, 20, 10); c.fill();
-    text(c, `${SCRAP} ${slot.price}`, cx, r.y + r.h - 15, 13, '#24283a');
+    product(c, slot.kind, slot.id, r.x + 24, r.y + 25, s.tick);
+    // name to the right of the picture, one word per line
+    slotLabel(slot).split(' ').forEach((word, k) => text(c, word, r.x + 50, r.y + 18 + k * 16, 13, '#f3efe6', 'left', true, 68));
+    if (slot.kind === 'part') drawSlotTag(c, s, slot.id as PartId, cx, r.y + 48, r.w - 6);
+    else text(c, ITEMS[slot.id as ItemId].kind === 'gear' ? 'Upgrade, needs no slot' : 'Goes in your toolbox', cx, r.y + 64, 11, '#c5cee0', 'center', false, r.w - 8);
+    c.fillStyle = poor ? '#c9cfdb' : '#ffd34d'; rr(c, r.x + 20, r.y + r.h - 23, r.w - 40, 19, 9.5); c.fill();
+    text(c, `${SCRAP} ${slot.price}`, cx, r.y + r.h - 13, 13, '#24283a');
     c.globalAlpha = 1;
   });
   hazard(c, mx + 14, my + mh - 40, mw - 28, 12);
@@ -558,26 +597,28 @@ export function drawReward(c: Ctx, s: RunState) {
   }
   cog(c, cx - 50, cy + 6, 17, 0.2); cog(c, cx + 58, cy + 2, 14, 0.5); cog(c, cx + 2, cy + 34, 19, 0.1); cog(c, cx - 98, cy + 44, 11, 0.4); cog(c, cx + 104, cy + 46, 12, 0);
   // the picks: offered parts (after a battle), or part / upgrade / scrap (storage room)
-  const picks: [string, () => void][] = [];
+  const picks: [string, () => void, PartId?][] = [];
   if (s.loot) {
     const l = s.loot;
-    if (l.part) { const id = l.part; picks.push([PARTS[id].name, () => partIcon(c, id, 0, 0, 27, s.tick)]); }
+    if (l.part) { const id = l.part; picks.push([PARTS[id].name, () => partIcon(c, id, 0, 0, 27, s.tick), id]); }
     picks.push([ITEMS[l.gear].name, () => { c.scale(1.2, 1.2); itemIcon(c, l.gear); }]);
     picks.push([`${l.scrap} scrap`, () => cog(c, 0, 0, 24, s.tick / 60)]);
   } else if (s.reward) {
-    for (const id of s.reward.offers) picks.push([PARTS[id].name, () => partIcon(c, id, 0, 0, 30, s.tick)]);
+    for (const id of s.reward.offers) picks.push([PARTS[id].name, () => partIcon(c, id, 0, 0, 27, s.tick), id]);
     picks.push([`${s.reward.skipScrap} scrap`, () => cog(c, 0, 0, 24, s.tick / 60)]);
   }
   const rects = pickRects(picks.length);
-  picks.forEach(([label, art], i) => {
-    const r = rects[i], x = r.x + r.w / 2, y = cy - 134 + Math.sin(s.tick / 20 + i) * 3;
+  picks.forEach(([label, art, part], i) => {
+    const r = rects[i], x = r.x + r.w / 2, y = r.y + 40 + Math.sin(s.tick / 20 + i) * 3;
     // a plate behind each find marks it as tappable
     c.fillStyle = '#1d243366'; c.strokeStyle = '#ffd34d'; c.lineWidth = 2; rr(c, r.x, r.y, r.w, r.h, 12); c.fill(); c.stroke();
     c.save(); c.translate(x, y); art(); c.restore();
     c.font = 'bold 12px -apple-system, sans-serif';
-    const w = c.measureText(label).width + 16;
-    c.fillStyle = '#f7f3eaee'; rr(c, x - w / 2, y + 37, w, 20, 10); c.fill();
-    text(c, label, x, y + 47, 12, '#24283a');
+    const w = Math.min(r.w - 6, c.measureText(label).width + 16);
+    c.fillStyle = '#f7f3eaee'; rr(c, x - w / 2, r.y + 82, w, 20, 10); c.fill();
+    text(c, label, x, r.y + 92, 12, '#24283a', 'center', true, w - 8);
+    if (part) drawSlotTag(c, s, part, x, r.y + 111, r.w - 8, true);
+    else if (s.loot && i === picks.length - 2) text(c, 'needs no slot', x, r.y + 126, 11.5, '#ffffff', 'center', true, r.w - 8);
   });
   if (s.loot) drawHelper(c, 'whizzle', 44, VIEW_H - 22, 70, s.tick);
   drawHero(c, s.hero, s.gear, VIEW_W - 44, VIEW_H - 62, 88, s.tick, 'front');

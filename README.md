@@ -22,6 +22,8 @@ Everything you choose is on the game screen; nothing is repeated below it. Tap a
 | Tap | Use it | Buy it | Take it | Go there |
 | Hold 0.35 s | Show details | Show details | Show details | - |
 
+Parts in shops and finds carry a tag with their body slot and what is in it. If the slot is full, tapping opens a card that compares the old and new part, with Swap or Keep; an empty slot is fitted at once.
+
 Lifting after a hold, or sliding off, does nothing. There are no buttons below the game screen: Leave, Repair, Continue and so on are tiles at its bottom edge. A line at the top always shows HP, battery and scrap. Give up is in the menu, top right.
 
 ## You are the robot

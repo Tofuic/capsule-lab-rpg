@@ -1,6 +1,6 @@
 import { SLOT_LABEL, WEAPON_LABEL } from '../data/hero';
 import { ITEMS, type ItemId } from '../data/items';
-import { PARTS, type PartId } from '../data/parts';
+import { PARTS, type BuffStat, type Part, type PartId } from '../data/parts';
 import { ENERGY_REGEN, GUARD_ENERGY, partsOf } from './battle';
 import { canUsePart, finalPit, itemCount, replaces, type Phase, type RunState } from './run';
 
@@ -66,11 +66,11 @@ export function deckRects(n: number, phase: Phase): Rect[] {
 
 /** Tap areas of the finds floating above the pile after a win or at a salvage stop. */
 export function pickRects(n: number): Rect[] {
-  return Array.from({ length: n }, (_, i) => ({ x: VIEW_W / 2 + (i - (n - 1) / 2) * 112 - 54, y: 124, w: 108, h: 114 }));
+  return Array.from({ length: n }, (_, i) => ({ x: VIEW_W / 2 + (i - (n - 1) / 2) * 112 - 54, y: 106, w: 108, h: 166 }));
 }
 
 /** Parts shop shelves, two by two. */
-export const SHOP_SLOTS: Rect[] = [0, 1, 2, 3].map((i) => ({ x: 97 + (i % 2) * 84, y: 114 + Math.floor(i / 2) * 104, w: 82, h: 96 }));
+export const SHOP_SLOTS: Rect[] = [0, 1, 2, 3].map((i) => ({ x: 57 + (i % 2) * 126, y: 106 + Math.floor(i / 2) * 114, w: 120, h: 106 }));
 
 export const hitRect = (rects: Rect[], x: number, y: number): number =>
   rects.findIndex((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
@@ -80,6 +80,44 @@ export function hitNearest(spots: { x: number; y: number }[], x: number, y: numb
   let best = -1, dist = reach;
   spots.forEach((p, i) => { const d = Math.hypot(p.x - x, p.y - y); if (d <= dist) { best = i; dist = d; } });
   return best;
+}
+
+/** Where a found part would go: the body slot, and what is in it now. */
+export interface SlotTag { slot: string; note: string; swap: boolean }
+export function slotTag(s: RunState, id: PartId): SlotTag {
+  const { slot } = PARTS[id], old = replaces(s, id);
+  return { slot: slot ? SLOT_LABEL[slot] : 'Built in', note: old ? `replaces ${PARTS[old].name}` : 'empty slot', swap: !!old };
+}
+
+/** One line of the swap card. better: 1 the new part wins, -1 it loses, 0 just different or equal. dir: which way the number moves. */
+export interface SwapRow { label: string; old: string; next: string; better: -1 | 0 | 1; dir: -1 | 0 | 1 }
+export interface SwapPreview { slot: string; old: PartId; next: PartId; rows: SwapRow[] }
+
+/** The swap card's tap targets; the card is drawn around them. */
+export const SWAP_CARD: Rect = { x: 12, y: 62, w: VIEW_W - 24, h: 336 };
+export const SWAP_KEEP: Rect = { x: 24, y: 336, w: 153, h: 50 };
+export const SWAP_GO: Rect = { x: 183, y: 336, w: 153, h: 50 };
+
+/** Old and new part compared line by line, or null if the part would not push anything out. */
+export function swapPreview(s: RunState, id: PartId): SwapPreview | null {
+  const oldId = replaces(s, id), slot = PARTS[id].slot;
+  if (!oldId || !slot) return null;
+  const a: Part = PARTS[oldId], b: Part = PARTS[id], rows: SwapRow[] = [];
+  const sign = (n: number) => (n > 0 ? 1 : n < 0 ? -1 : 0);
+  /** Adds a numeric row, unless neither part has the feature. lowWins: a smaller number is better. */
+  const num = (label: string, x: number, y: number, show: (n: number) => string, lowWins = false) => {
+    if (x || y) rows.push({ label, old: x ? show(x) : 'none', next: y ? show(y) : 'none', better: sign(lowWins ? x - y : y - x), dir: sign(y - x) });
+  };
+  const power = (p: Part) => (p.kind === 'attack' ? p.power : 0), repair = (p: Part) => (p.kind === 'heal' ? p.power : 0);
+  const boost = (p: Part, stat: BuffStat) => (p.buff?.stat === stat ? p.buff.stages : 0);
+  num('Power', power(a), power(b), String);
+  num('Repair', repair(a), repair(b), (n) => `${n} HP`);
+  num('Repair', a.drain ?? 0, b.drain ?? 0, (n) => `${n * 100}% of hit`);
+  num('ATK boost', boost(a, 'atk'), boost(b, 'atk'), (n) => `+${n}`);
+  num('DEF boost', boost(a, 'def'), boost(b, 'def'), (n) => `+${n}`);
+  num('Battery use', a.energy, b.energy, (n) => `${n}⚡`, true);
+  if (a.weapon || b.weapon) rows.push({ label: 'Class', old: a.weapon ? WEAPON_LABEL[a.weapon] : 'none', next: b.weapon ? WEAPON_LABEL[b.weapon] : 'none', better: 0, dir: 0 });
+  return { slot: SLOT_LABEL[slot], old: oldId, next: id, rows };
 }
 
 /** What holding a finger on a skill or item shows. */
