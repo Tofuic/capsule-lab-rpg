@@ -49,7 +49,7 @@ const sceneKey = () => `${state.phase}${state.battle?.over ?? ''}`;
 
 let scale = 1;
 /** Px kept free below the canvas for the text panel. Scenes whose choices are all on the canvas need less. */
-const PANEL_MIN: Partial<Record<Phase, number>> = { battle: 190, map: 242 };
+const PANEL_MIN: Partial<Record<Phase, number>> = { pick: 208, battle: 190, map: 258 };
 const PANEL_MIN_DEFAULT = 192;
 let sizedFor: Phase | null = null;
 function resize() {
