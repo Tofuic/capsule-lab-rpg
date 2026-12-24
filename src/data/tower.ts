@@ -1,19 +1,20 @@
 import type { EnemyId } from './enemies';
 import type { ItemId } from './items';
 
-/** Stop kinds on the bracket map. (Code says floor/room; players see round/stop.) */
+/** Room kinds on the lab map. */
 export type RoomKind = 'pick' | 'battle' | 'treasure' | 'shop' | 'rest' | 'boss';
 /** Kinds the generator may place on branching floors. */
 export type MapKind = 'battle' | 'treasure' | 'shop' | 'rest';
 
 /**
- * Arena bracket layout. Floors are 0-based here (floor 0 is shown as round R1).
+ * The underground lab. The run starts on the deepest floor and climbs to the exit at ground level.
+ * Floors are 0-based from the bottom here; players see basement numbers (see floorLabel).
  *
- *   R12  boss        (fixed, 1 room)
- *   R11  rest, full  (fixed, 1 room; every route merges here)
- *   R3..R10          branching, LANES columns, generated from the run seed
- *   R2   battle      (fixed, 1 room)
- *   R1   pick        (fixed, 1 room)
+ *   G        boss        (fixed, 1 room; the exit)
+ *   B1       rest, full  (fixed, 1 room; every route merges here)
+ *   B9..B2   branching, LANES columns, generated from the run seed
+ *   B10      battle      (fixed, 1 room)
+ *   B11      pick        (fixed, 1 room; where you wake up)
  */
 export const TOWER = {
   floors: 12,
@@ -31,18 +32,21 @@ export const TOWER = {
   weights: { battle: 50, treasure: 20, shop: 15, rest: 15 } as Record<MapKind, number>,
   /** Kinds that may not appear on a given floor. */
   bans: { 2: ['shop', 'rest'], 9: ['rest'] } as Record<number, MapKind[]>,
-  /** Every route from R2 to R11 must pass at least this many battles (R2 counts) and shops. */
+  /** Every route from B10 to B1 must pass at least this many battles (B10 counts) and shops. */
   minBattlesPerRoute: 4,
   minShopsPerRoute: 1,
   /** Generator retries before falling back to a safe layout. */
   maxTries: 500,
 };
 
+/** What the player calls a floor: B11 at the bottom, counting down to B1, then G for ground level. */
+export const floorLabel = (floor: number): string => (floor >= TOWER.floors - 1 ? 'G' : `B${TOWER.floors - 1 - floor}`);
+
 export const ROOM_NAME: Record<RoomKind, string> = {
-  pick: 'Scrap Heap', battle: 'Arena', treasure: 'Salvage Yard', shop: 'Parts Shop', rest: 'Pit Stop', boss: 'Grand Final',
+  pick: 'Assembly Lab', battle: 'Test Chamber', treasure: 'Storage', shop: 'Parts Shop', rest: 'Repair Bay', boss: 'Exit Gate',
 };
 export const ROOM_LABEL: Record<RoomKind, string> = {
-  pick: 'Wake up', battle: 'Battle', treasure: 'Salvage', shop: 'Parts shop', rest: 'Pit stop', boss: 'Grand final',
+  pick: 'Wake up', battle: 'Battle', treasure: 'Storage', shop: 'Parts shop', rest: 'Repair bay', boss: 'Exit gate',
 };
 export const ROOM_ICON: Record<RoomKind, string> = { pick: '◎', battle: '⚔', treasure: '▣', shop: '¤', rest: '✚', boss: '★' };
 
@@ -56,10 +60,10 @@ export const BOSS: EnemyId[] = ['grandCompactor'];
 /** After a normal battle: choose one of N parts or take skipScrap. */
 export const BATTLE_REWARD = { partOffers: 2, skipScrap: 20 };
 
-/** Pit stops: branching-round pits repair part of HP; the last pit (R11) repairs fully. Both recharge the battery. */
+/** Repair bays: those on branching floors repair part of HP; the last one (B1) repairs fully. Both recharge the battery. */
 export const REST = { map: { hpPct: 0.5, energyPct: 1 }, final: { hpPct: 1, energyPct: 1 } };
 
-/** Salvage pile: pick one of a part, an upgrade, or scrap. */
+/** Storage room: pick one of a part, an upgrade, or scrap. */
 export const TREASURE = { gear: ['torqueMotor', 'titaniumPlate'] as ItemId[], scrap: 40 };
 
 /** Parts shop stock, rolled per shop. supplies = battle supplies. */

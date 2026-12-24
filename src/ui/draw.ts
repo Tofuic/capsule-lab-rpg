@@ -2,7 +2,7 @@ import { WEAPON_LABEL } from '../data/hero';
 import { ENEMIES } from '../data/enemies';
 import { ITEMS, type ItemId } from '../data/items';
 import { PARTS, STARTERS, type PartId, type StarterId } from '../data/parts';
-import { ROOM_ICON, ROOM_NAME, TOWER } from '../data/tower';
+import { ROOM_ICON, ROOM_NAME, TOWER, floorLabel } from '../data/tower';
 import type { Room } from '../logic/map';
 import { currentRoom, slotLabel, type RunState } from '../logic/run';
 import { ENEMY_MOVES, type EnemyId } from '../data/enemies';
@@ -27,7 +27,7 @@ function text(c: Ctx, s: string, x: number, y: number, size: number, color: stri
 }
 
 function floorTag(c: Ctx, s: RunState) {
-  const label = `R${s.floor + 1} · ${ROOM_NAME[currentRoom(s).kind]}${s.phase === 'pick' ? '' : ` · Lv ${s.level}`}`;
+  const label = `${floorLabel(s.floor)} · ${ROOM_NAME[currentRoom(s).kind]}${s.phase === 'pick' ? '' : ` · Lv ${s.level}`}`;
   c.font = 'bold 13px -apple-system, sans-serif';
   rr(c, 8, 8, Math.max(150, c.measureText(label).width + 22), 26, 13); c.fillStyle = '#1d2433cc'; c.fill();
   text(c, label, 18, 21, 13, '#f3efe6', 'left');
@@ -139,7 +139,7 @@ export function drawHero(c: Ctx, hero: Hero, gear: ItemId[], cx: number, cy: num
   for (const id of layers) drawSprite(c, id, pose, frame, cx, ground, unit);
 }
 
-/** Bonk, Whizzle and Scoop: the helpers at pits, salvage piles and shops. */
+/** Bonk, Whizzle and Scoop: the helpers in repair bays, storage rooms and shops. */
 function drawHelper(c: Ctx, id: 'bonkbox' | 'whizzle' | 'scooplet', cx: number, ground: number, size: number, tick: number) {
   c.fillStyle = '#00000030'; c.beginPath(); c.ellipse(cx, ground, size * 0.42, size * 0.1, 0, 0, 7); c.fill();
   drawSprite(c, id, 'front', tick / 12, cx, ground, size * 0.95);
@@ -173,6 +173,7 @@ function buffTags(c: Ctx, buffs: Buffs, x: number, y: number) {
 function intentBubble(c: Ctx, label: string, big: boolean, x: number, y: number, tick: number) {
   c.font = 'bold 12px -apple-system, sans-serif';
   const w = c.measureText(label).width + 30, bob = Math.sin(tick / 12) * 2;
+  x = Math.max(x, 206 + w / 2); // clear of the foe's name card
   rr(c, x - w / 2, y + bob, w, 24, 12); c.fillStyle = big ? '#dd5a4a' : '#1d2433dd'; c.fill();
   c.beginPath(); c.moveTo(x - 6, y + 24 + bob); c.lineTo(x + 6, y + 24 + bob); c.lineTo(x, y + 31 + bob); c.fill();
   text(c, `${big ? '⚠' : '▸'} ${label}`, x, y + 12 + bob, 12, '#fff');
@@ -193,33 +194,64 @@ function card(c: Ctx, x: number, y: number, w: number, h: number) {
 // ---------- scenes ----------
 export const STARTER_SPOTS = STARTERS.map((id, i) => ({ id, x: VIEW_W * (0.19 + i * 0.31), y: VIEW_H * 0.8 }));
 
-/** Wake-up scene: a scrap heap at dawn, the hero still dark until a part is touched, Ohm's hologram, three parts to take. */
+/** Glass tank with a dormant robot shape inside: the lab's other experiments. */
+function tank(c: Ctx, x: number, y: number, w: number, h: number, tick: number, lit: boolean) {
+  c.fillStyle = '#2a3348'; rr(c, x - 4, y - 8, w + 8, 12, 4); c.fill(); rr(c, x - 4, y + h - 4, w + 8, 14, 4); c.fill();
+  c.fillStyle = lit ? '#2f8f8a' : '#24505c'; c.fillRect(x, y, w, h);
+  c.fillStyle = '#12283a'; rr(c, x + w * 0.24, y + h * 0.22, w * 0.52, h * 0.24, 4); c.fill(); rr(c, x + w * 0.3, y + h * 0.5, w * 0.4, h * 0.32, 4); c.fill();
+  c.fillStyle = '#c8fff055';
+  for (let i = 0; i < 4; i++) { const t = (tick / 160 + i * 0.27) % 1; c.beginPath(); c.arc(x + w * (0.18 + ((i * 37) % 60) / 90), y + h * (1 - t), 2, 0, 7); c.fill(); }
+  c.fillStyle = '#ffffff2a'; c.fillRect(x + 4, y + 4, 5, h - 12);
+}
+
+/** Pipes along the ceiling, with collars. */
+function pipes(c: Ctx, y: number, col: string, dark: string) {
+  for (const [dy, h] of [[0, 9], [13, 6]]) {
+    c.fillStyle = col; c.fillRect(0, y + dy, VIEW_W, h);
+    c.fillStyle = dark; c.fillRect(0, y + dy + h - 2, VIEW_W, 2);
+    for (let x = 30 + dy * 3; x < VIEW_W; x += 92) c.fillRect(x, y + dy - 2, 7, h + 4);
+  }
+}
+
+/** Wake-up scene: the lowest lab floor. The hero lies dark under one lamp until a part is touched; Ohm's hologram, three arms to take. */
 export function drawPick(c: Ctx, s: RunState, sel: StarterId | null) {
   const horizon = VIEW_H * 0.5;
   const g = c.createLinearGradient(0, 0, 0, horizon);
-  g.addColorStop(0, '#2b2f55'); g.addColorStop(0.6, '#8a5a78'); g.addColorStop(1, '#f0a070');
+  g.addColorStop(0, '#141a2b'); g.addColorStop(1, '#2c3954');
   c.fillStyle = g; c.fillRect(0, 0, VIEW_W, horizon);
-  for (let i = 0; i < 18; i++) { c.fillStyle = '#ffffff70'; c.fillRect((i * 83) % VIEW_W, 40 + ((i * 37) % 90), 2, 2); }
-  // far-off gate, the goal of the run
-  c.fillStyle = '#5a3f63'; c.fillRect(262, 128, 16, 104); c.fillRect(316, 128, 16, 104); c.fillRect(254, 112, 86, 20);
-  c.fillStyle = `rgba(255, 233, 168, ${0.55 + 0.2 * Math.sin(s.tick / 40)})`; c.fillRect(278, 132, 38, 100);
-  // heaps
-  for (const [x, y, r, col] of [[40, 236, 74, '#5d4a63'], [140, 252, 66, '#6b5468'], [330, 262, 72, '#6b5468']] as const) { c.fillStyle = col; c.beginPath(); c.moveTo(x - r * 1.5, y + 20); c.lineTo(x - r * 0.4, y - r * 0.8); c.lineTo(x + r * 0.3, y - r * 0.6); c.lineTo(x + r * 1.5, y + 20); c.fill(); }
-  c.fillStyle = '#8d7a78'; c.fillRect(0, horizon, VIEW_W, VIEW_H - horizon);
-  c.fillStyle = '#7c6a6b'; for (let i = 0; i < 16; i++) { c.beginPath(); c.ellipse((i * 71) % VIEW_W, horizon + 10 + ((i * 47) % 200), 16, 4, 0, 0, 7); c.fill(); }
-  for (const [x, y, r] of [[26, 262, 18], [70, 280, 11], [318, 272, 16], [286, 250, 10], [108, 258, 9]]) cog(c, x, y, r, x);
+  c.fillStyle = '#1b2338'; for (let x = 0; x <= VIEW_W; x += 60) c.fillRect(x, 0, 2, horizon);
+  pipes(c, 44, '#46536f', '#2b3550');
+  tank(c, 14, 96, 42, 116, s.tick, false);
+  // stairwell door with the way out marked: up, eleven floors
+  c.fillStyle = '#4a5670'; rr(c, 268, 112, 76, 118, 4); c.fill();
+  c.fillStyle = '#0d1220'; c.fillRect(276, 120, 60, 110);
+  for (let i = 0; i < 6; i++) { c.fillStyle = `rgba(150, 175, 215, ${0.12 + i * 0.05})`; c.fillRect(276 + i * 10, 214 - i * 16, 60 - i * 10, 16); }
+  c.fillStyle = Math.floor(s.tick / 50) % 7 === 0 ? '#1d5a44' : '#2f9a6c'; rr(c, 272, 84, 68, 22, 4); c.fill();
+  text(c, '▲ EXIT', 306, 95, 13, '#eafff4');
+  text(c, floorLabel(0), 226, 112, 26, '#5b6b8c');
+  c.fillStyle = '#59657f'; c.fillRect(0, horizon, VIEW_W, VIEW_H - horizon);
+  c.strokeStyle = '#4d5872'; c.lineWidth = 2;
+  for (let i = -6; i <= 6; i++) { c.beginPath(); c.moveTo(VIEW_W / 2 + i * 46, horizon); c.lineTo(VIEW_W / 2 + i * 120, VIEW_H); c.stroke(); }
+  for (const k of [0.12, 0.34, 0.66]) { const y = horizon + (VIEW_H - horizon) * k; c.beginPath(); c.moveTo(0, y); c.lineTo(VIEW_W, y); c.stroke(); }
+  // lamp over the workbench
+  c.fillStyle = '#ffe9a822'; c.beginPath(); c.moveTo(158, 82); c.lineTo(202, 82); c.lineTo(286, 312); c.lineTo(74, 312); c.fill();
+  c.fillStyle = '#8b98ae'; c.fillRect(178, 60, 4, 14); c.beginPath(); c.moveTo(166, 72); c.lineTo(194, 72); c.lineTo(204, 84); c.lineTo(156, 84); c.fill();
+  c.fillStyle = '#fff1c0'; c.fillRect(160, 83, 40, 4);
+  c.fillStyle = '#00000040'; c.beginPath(); c.ellipse(VIEW_W / 2, 326, 112, 13, 0, 0, 7); c.fill();
+  c.fillStyle = '#6d7890'; c.fillRect(92, 300, 10, 26); c.fillRect(258, 300, 10, 26);
+  c.fillStyle = '#aeb8ca'; rr(c, 80, 286, 200, 16, 4); c.fill(); hazard(c, 86, 296, 188, 6);
   // hero
   const trial: Hero = sel ? { ...s.hero, slots: { ...s.hero.slots, right: sel } } : s.hero;
-  if (sel) { c.fillStyle = '#fff1c033'; c.beginPath(); c.ellipse(VIEW_W / 2, 296, 92, 24, 0, 0, 7); c.fill(); }
+  if (sel) { c.fillStyle = '#fff1c033'; c.beginPath(); c.ellipse(VIEW_W / 2, 290, 92, 12, 0, 0, 7); c.fill(); }
   drawHero(c, trial, [], VIEW_W / 2, 218, 158, s.tick, sel ? 'front' : 'off');
-  hologram(c, 82, 150, 26, s.tick);
+  hologram(c, 90, 138, 26, s.tick);
   // parts to choose from
   for (const [i, sp] of STARTER_SPOTS.entries()) {
     const on = sp.id === sel, bob = on ? 0 : Math.sin(s.tick / 20 + i * 2) * 2;
     c.fillStyle = on ? '#ffd34d' : '#00000033'; c.beginPath(); c.ellipse(sp.x, sp.y + 28, 40, 11, 0, 0, 7); c.fill();
     partIcon(c, sp.id, sp.x, sp.y - 2 + bob, 26, s.tick);
     text(c, PARTS[sp.id].name, sp.x, sp.y + 50, 14, '#fff8ea');
-    text(c, `${WEAPON_LABEL[PARTS[sp.id].weapon]} class`, sp.x, sp.y + 67, 12, '#2b2030');
+    text(c, `${WEAPON_LABEL[PARTS[sp.id].weapon]} class`, sp.x, sp.y + 67, 12, '#d3dbea');
   }
   floorTag(c, s);
 }
@@ -236,7 +268,7 @@ function hologram(c: Ctx, x: number, y: number, r: number, tick: number) {
   c.restore();
 }
 
-/** Map layout: round rows bottom (R1) to top, TOWER.lanes columns. Shared with tap hit-testing in main.ts. */
+/** Map layout: one row per floor, B11 at the bottom to G at the top, TOWER.lanes columns. Shared with tap hit-testing in main.ts. */
 const MAP_TOP = 62, MAP_BOTTOM = VIEW_H - 22, MAP_X0 = 112, MAP_DX = 84;
 /** Reach of a tap on a stop. Neighbours are 84 apart and only one row is open at a time, so this can be generous. */
 export const MAP_HIT_R = 42;
@@ -250,12 +282,23 @@ const ROOM_COLOR: Record<Room['kind'], string> = {
 };
 
 export function drawMap(c: Ctx, s: RunState) {
-  const g = c.createLinearGradient(0, 0, 0, VIEW_H);
-  g.addColorStop(0, '#222b45'); g.addColorStop(1, '#46557a'); c.fillStyle = g; c.fillRect(0, 0, VIEW_W, VIEW_H);
-  for (let i = 0; i < 30; i++) { c.fillStyle = '#ffffff40'; c.fillRect((i * 97) % VIEW_W, (i * 53) % (VIEW_H * 0.6), 2, 2); }
-  // bracket board behind the stops
-  const left = MAP_X0 - 34, right = MAP_X0 + (TOWER.lanes - 1) * MAP_DX + 34;
-  c.fillStyle = '#ffffff10'; rr(c, left, MAP_TOP - 22, right - left, MAP_BOTTOM - MAP_TOP + 40, 14); c.fill();
+  // cut through the ground: sky above, then soil that gets darker the deeper you are
+  const rowY = (f: number) => roomPos({ floor: f, lane: 0 } as Room).y;
+  const ground = (rowY(TOWER.floors - 1) + rowY(TOWER.floors - 2)) / 2;
+  const sky = c.createLinearGradient(0, 0, 0, ground);
+  sky.addColorStop(0, '#5fa8d8'); sky.addColorStop(1, '#ffdf9e'); c.fillStyle = sky; c.fillRect(0, 0, VIEW_W, ground);
+  c.fillStyle = '#fff3c4'; c.beginPath(); c.arc(284, ground - 6, 17, 0, 7); c.fill();
+  const soil = c.createLinearGradient(0, ground, 0, VIEW_H);
+  soil.addColorStop(0, '#7a5a44'); soil.addColorStop(0.35, '#4a3b46'); soil.addColorStop(1, '#191a2b');
+  c.fillStyle = soil; c.fillRect(0, ground, VIEW_W, VIEW_H - ground);
+  for (let i = 0; i < 34; i++) { c.fillStyle = i % 2 ? '#ffffff12' : '#00000022'; c.beginPath(); c.ellipse((i * 97) % VIEW_W, ground + 14 + ((i * 53) % (VIEW_H - ground - 20)), 7 + (i % 4) * 2, 4, 0, 0, 7); c.fill(); }
+  // the lab: one steel-walled storey per basement floor
+  const left = MAP_X0 - 34, right = MAP_X0 + (TOWER.lanes - 1) * MAP_DX + 34, step = rowY(0) - rowY(1);
+  c.fillStyle = '#1a2236cc'; c.fillRect(left, ground, right - left, VIEW_H - ground);
+  c.fillStyle = '#5b678480'; for (let f = 0; f < TOWER.floors - 2; f++) c.fillRect(left, rowY(f) - step / 2 - 1, right - left, 2);
+  c.fillStyle = '#8b98ae'; c.fillRect(left - 4, ground, 4, VIEW_H - ground); c.fillRect(right, ground, 4, VIEW_H - ground);
+  c.fillStyle = '#5c9a4a'; c.fillRect(0, ground - 4, left - 4, 7); c.fillRect(right + 4, ground - 4, VIEW_W, 7);
+  hazard(c, left - 4, ground - 4, right - left + 8, 7);
   const here = currentRoom(s), next = s.phase === 'map' ? new Set(here.next) : new Set<number>();
   for (const rm of s.map) for (const n of rm.next) {
     const a = roomPos(rm), b = roomPos(s.map[n]);
@@ -268,7 +311,7 @@ export function drawMap(c: Ctx, s: RunState) {
   c.setLineDash([]);
   for (let f = 0; f < TOWER.floors; f++) {
     const y = roomPos({ floor: f, lane: 0 } as Room).y;
-    text(c, `R${f + 1}`, 40, y, 12, f === s.floor ? '#ffd34d' : '#b9c2d8', 'center', f === s.floor);
+    text(c, floorLabel(f), 40, y, f === TOWER.floors - 1 ? 14 : 12, f === s.floor ? '#ffd34d' : f === TOWER.floors - 1 ? '#24334d' : '#d3dbea', 'center', f === s.floor || f === TOWER.floors - 1);
   }
   const pulse = 1 + Math.sin(s.tick / 9) * 0.12;
   for (const rm of s.map) {
@@ -288,17 +331,24 @@ export function drawMap(c: Ctx, s: RunState) {
   floorTag(c, s);
 }
 
-/** Fighting box: dark stands with crowd lights, spotlights, armored wall, steel floor with two start squares. */
-function arena(c: Ctx, boss: boolean, tick: number) {
+/** Test chamber: tanks, pipes and a steel floor with two start marks. The boss waits at the exit gate, daylight leaking in around it. */
+function chamber(c: Ctx, boss: boolean, tick: number) {
   const wallY = VIEW_H * 0.27, floorY = VIEW_H * 0.33;
-  c.fillStyle = boss ? '#3a1f33' : '#232c47'; c.fillRect(0, 0, VIEW_W, wallY);
-  // crowd: rows of heads, some waving a light
-  for (let r = 0; r < 5; r++) for (let i = 0; i < 20; i++) {
-    const x = i * 19 + (r % 2) * 9, y = 44 + r * 16 + Math.sin(tick / 14 + i * 1.7 + r) * 1.5;
-    c.fillStyle = boss ? '#5a3350' : '#38446a'; c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill();
-    if ((i * 7 + r * 5) % 9 === 0) { c.fillStyle = ['#ffd34d', '#7df3ff', '#ff8a6a'][(i + r) % 3]; c.beginPath(); c.arc(x + 5, y - 7, 2, 0, 7); c.fill(); }
+  c.fillStyle = boss ? '#4a3a44' : '#263149'; c.fillRect(0, 0, VIEW_W, wallY);
+  if (boss) {
+    c.fillStyle = `rgba(255, 226, 150, ${0.75 + 0.15 * Math.sin(tick / 40)})`; c.fillRect(196, 26, 152, wallY - 26);
+    c.fillStyle = '#6e7589'; c.fillRect(201, 31, 69, wallY - 31); c.fillRect(274, 31, 69, wallY - 31);
+    c.fillStyle = '#565d72'; for (let y = 48; y < wallY; y += 18) { c.fillRect(201, y, 69, 3); c.fillRect(274, y, 69, 3); }
+  } else {
+    c.fillStyle = '#1f293f'; for (let x = 0; x <= VIEW_W; x += 60) c.fillRect(x, 0, 2, wallY);
+    for (let i = 0; i < 4; i++) tank(c, 212 + i * 37, 58, 26, wallY - 70, tick + i * 50, i === 2);
   }
-  c.fillStyle = boss ? '#7d4a4a' : '#6c7993'; c.fillRect(0, wallY, VIEW_W, floorY - wallY);
+  pipes(c, 6, boss ? '#6b5a66' : '#46536f', boss ? '#4d3f4a' : '#2f3a55');
+  // alarm lamp: the lab knows you are loose
+  const on = 0.5 + 0.5 * Math.sin(tick / 12);
+  c.fillStyle = `rgba(255, 90, 70, ${0.12 + 0.22 * on})`; c.beginPath(); c.arc(222, 32, 18, 0, 7); c.fill();
+  c.fillStyle = on > 0.5 ? '#ff6a54' : '#a83c34'; c.beginPath(); c.arc(222, 32, 6, 0, 7); c.fill();
+  c.fillStyle = boss ? '#7d6a5c' : '#6c7993'; c.fillRect(0, wallY, VIEW_W, floorY - wallY);
   hazard(c, 0, wallY, VIEW_W, 8);
   const g = c.createLinearGradient(0, floorY, 0, VIEW_H);
   g.addColorStop(0, boss ? '#c79a7c' : '#a3adbd'); g.addColorStop(1, boss ? '#e4c3a0' : '#cdd4df');
@@ -306,7 +356,7 @@ function arena(c: Ctx, boss: boolean, tick: number) {
   c.strokeStyle = boss ? '#a87c62' : '#8f9aac'; c.lineWidth = 1.5;
   for (let i = -6; i <= 6; i++) { c.beginPath(); c.moveTo(VIEW_W / 2 + i * 40, floorY); c.lineTo(VIEW_W / 2 + i * 110, VIEW_H); c.stroke(); }
   for (const k of [0.1, 0.27, 0.52, 0.84]) { const y = floorY + (VIEW_H - floorY) * k; c.beginPath(); c.moveTo(0, y); c.lineTo(VIEW_W, y); c.stroke(); }
-  // spotlight pools and start squares
+  // light pools and start marks
   for (const [x, y, rx, ry, col] of [[0.7, 0.44, 100, 24, '#e8643c'], [0.27, 0.8, 92, 26, '#3f8fe0']] as const) {
     c.fillStyle = '#ffffff55'; c.beginPath(); c.ellipse(VIEW_W * x, VIEW_H * y, rx, ry, 0, 0, 7); c.fill();
     c.strokeStyle = col; c.lineWidth = 3; c.beginPath(); c.ellipse(VIEW_W * x, VIEW_H * y, rx - 8, ry - 4, 0, 0, 7); c.stroke();
@@ -316,7 +366,7 @@ function arena(c: Ctx, boss: boolean, tick: number) {
 export function drawBattle(c: Ctx, s: RunState) {
   const b = s.battle!, p = s.hero, e = ENEMIES[b.enemy];
   const boss = currentRoom(s).kind === 'boss';
-  arena(c, boss, s.tick);
+  chamber(c, boss, s.tick);
   const fx = VIEW_W * 0.7, fy = VIEW_H * 0.44;
   drawFoe(c, b.enemy, fx, fy, 100 * e.size, e.color, b.over === 'win', s.tick, b.enraged && Math.floor(s.tick / 20) % 6 === 0);
   if (!b.over) {
@@ -461,31 +511,34 @@ export function drawRest(c: Ctx, s: RunState) {
 }
 
 export function drawEnd(c: Ctx, s: RunState) {
-  const win = s.phase === 'victory';
-  const g = c.createLinearGradient(0, 0, 0, VIEW_H);
-  g.addColorStop(0, win ? '#f6c56b' : '#3b3f52'); g.addColorStop(1, win ? '#f08a6c' : '#232737');
+  const win = s.phase === 'victory', cx = VIEW_W / 2, by = VIEW_H * 0.7;
+  const g = c.createLinearGradient(0, 0, 0, win ? by : VIEW_H);
+  g.addColorStop(0, win ? '#5fa8d8' : '#232a3d'); g.addColorStop(1, win ? '#ffe2a6' : '#12151f');
   c.fillStyle = g; c.fillRect(0, 0, VIEW_W, VIEW_H);
-  if (win) for (let i = 0; i < 24; i++) {
-    const t = (s.tick / 90 + i / 24) % 1;
-    c.fillStyle = ['#ffffff', '#ffe27a', '#7ad0ff', '#9be38a'][i % 4];
-    c.fillRect((i * 67) % VIEW_W, t * VIEW_H, 6, 10);
-  }
-  text(c, win ? 'CHAMPION!' : 'LIGHTS OUT', VIEW_W / 2, 80, 26, win ? '#3a2410' : '#d8deea');
-  text(c, `Reached round ${s.floor + 1} of ${TOWER.floors} · Lv ${s.level}`, VIEW_W / 2, 116, 15, win ? '#3a2410' : '#b9c2d8', 'center', false);
-  const cx = VIEW_W / 2, by = VIEW_H * 0.7;
   if (win) {
-    // podium and trophy
-    c.fillStyle = '#7a3f3a'; rr(c, cx - 96, by - 8, 192, 74, 6); c.fill();
-    c.fillStyle = '#a3564c'; rr(c, cx - 104, by - 14, 208, 20, 6); c.fill();
-    c.fillStyle = '#ffd34d'; c.strokeStyle = '#8a5a10'; c.lineWidth = 3;
-    c.beginPath(); c.arc(cx - 15, by + 26, 9, 0, 7); c.moveTo(cx + 24, by + 26); c.arc(cx + 15, by + 26, 9, 0, 7); c.stroke();
-    c.beginPath(); c.moveTo(cx - 16, by + 14); c.lineTo(cx + 16, by + 14); c.lineTo(cx + 9, by + 38); c.lineTo(cx - 9, by + 38); c.closePath(); c.fill(); c.stroke();
-    c.fillRect(cx - 3, by + 38, 6, 9); c.fillRect(cx - 12, by + 47, 24, 6);
-  } else for (const [x, y, r] of [[-104, 10, 13], [96, 16, 17], [62, 34, 9], [-66, 36, 8]]) cog(c, cx + x, by + y, r, x);
+    // sunrise over hills, and the lab's exit hatch behind you
+    const sy = by - 96;
+    c.fillStyle = '#fff3c455'; c.beginPath(); c.arc(cx, sy, 96 + Math.sin(s.tick / 40) * 5, 0, 7); c.fill();
+    c.fillStyle = '#fff3c4'; c.beginPath(); c.arc(cx, sy, 70, 0, 7); c.fill();
+    for (const [x, y, rx, col] of [[50, by + 6, 150, '#8fb886'], [310, by + 10, 170, '#7aa874']] as const) { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, 58, 0, 0, 7); c.fill(); }
+    c.fillStyle = '#5c9a4a'; c.fillRect(0, by - 6, VIEW_W, VIEW_H - by + 6);
+    c.fillStyle = '#4d8640'; for (let i = 0; i < 26; i++) c.fillRect((i * 71) % VIEW_W, by + 4 + ((i * 43) % 118), 3, 8);
+    c.fillStyle = '#00000030'; c.beginPath(); c.ellipse(cx, by + 34, 118, 26, 0, 0, 7); c.fill();
+    c.fillStyle = '#6d7890'; c.beginPath(); c.ellipse(cx, by + 28, 110, 24, 0, 0, 7); c.fill();
+    c.fillStyle = '#aeb8ca'; c.beginPath(); c.ellipse(cx, by + 20, 110, 24, 0, 0, 7); c.fill();
+    hazard(c, cx - 62, by + 26, 124, 9);
+  } else {
+    c.fillStyle = '#1a2030'; for (let x = 0; x <= VIEW_W; x += 60) c.fillRect(x, 0, 2, by - 20);
+    c.fillStyle = '#2a3144'; c.fillRect(0, by - 20, VIEW_W, VIEW_H - by + 20);
+    for (const [x, y, r] of [[-104, 10, 13], [96, 16, 17], [62, 34, 9], [-66, 36, 8]]) cog(c, cx + x, by + y, r, x);
+  }
+  const below = TOWER.floors - 1 - s.floor;
+  text(c, win ? 'YOU ESCAPED!' : 'LIGHTS OUT', cx, 80, 26, win ? '#1f3350' : '#d8deea');
+  text(c, `${win ? 'Out at ground level' : below ? `Reached ${floorLabel(s.floor)}, ${below} ${below === 1 ? 'floor' : 'floors'} below ground` : 'Fell at the exit gate'} · Lv ${s.level}`, cx, 112, 15, win ? '#1f3350' : '#b9c2d8', 'center', false);
   drawHero(c, s.hero, s.gear, cx, by - 80, 160, s.tick, win ? 'front' : 'off');
 }
 
-/** After a win (a crate of salvaged parts) and at salvage stops (a pile in the yard): the picks float above it. */
+/** After a win (a crate of salvaged parts) and in storage rooms: the picks float above it. */
 export function drawReward(c: Ctx, s: RunState) {
   garage(c, '#5f7486', '#516576', '#b9b3a6', '#aaa497');
   const cx = VIEW_W / 2, cy = VIEW_H * 0.66;
@@ -500,7 +553,7 @@ export function drawReward(c: Ctx, s: RunState) {
     c.fillStyle = '#ffffff55'; c.fillRect(-w / 2 + 5, -h / 2 + 5, w - 10, 3); c.restore();
   }
   cog(c, cx - 50, cy + 6, 17, 0.2); cog(c, cx + 58, cy + 2, 14, 0.5); cog(c, cx + 2, cy + 34, 19, 0.1); cog(c, cx - 98, cy + 44, 11, 0.4); cog(c, cx + 104, cy + 46, 12, 0);
-  // the picks: offered parts (after a battle), or part / upgrade / scrap (salvage stop)
+  // the picks: offered parts (after a battle), or part / upgrade / scrap (storage room)
   const picks: [string, () => void][] = [];
   if (s.loot) {
     const l = s.loot;

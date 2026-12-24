@@ -72,7 +72,7 @@ export function startBattle(enemy: EnemyId, rand: Rand): BattleState {
   const e = ENEMIES[enemy];
   const b: BattleState = {
     enemy, foeHp: e.hp, foeMaxHp: e.hp, foeBuffs: noBuffs(), myBuffs: noBuffs(), guarding: false,
-    intent: 'stomp', aiStep: 0, enraged: false, log: [`${e.name} rolls into the arena!`], over: null, turn: 0, bagOpen: false,
+    intent: 'stomp', aiStep: 0, enraged: false, log: [`${e.name} rolls in to stop you!`], over: null, turn: 0, bagOpen: false,
   };
   b.intent = nextIntent(b, rand);
   return b;

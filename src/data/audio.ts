@@ -66,7 +66,7 @@ export interface Track {
 }
 
 export const TRACKS = {
-  /** Waking up on the scrap heap: lonely, curious, a little hope at the end. */
+  /** Waking up at the bottom of the lab: lonely, curious, a little hope at the end. */
   wake: {
     bpm: 84, stepsPerBar: 16, loop: true, gain: 1, leadInst: 'bell', arpInst: 'pluck', bassInst: 'bass', pad: true,
     chords: ['D3 F4 A4 C5', 'Bb2 D4 F4 A4', 'F2 C4 F4 A4', 'C3 C4 E4 G4', 'D3 F4 A4 C5', 'Bb2 D4 F4 A4', 'G2 D4 F4 Bb4', 'C3 C4 E4 G4'],
@@ -76,7 +76,7 @@ export const TRACKS = {
     ],
     bass: 'r-------....f---', arp: '0...1...2...1...', drums: { h: '....x.......x...' },
   },
-  /** Run map, salvage and rewards: a steady walk to the next round. */
+  /** Lab map, storage and rewards: a steady climb to the next floor. */
   road: {
     bpm: 116, stepsPerBar: 16, loop: true, gain: 1, leadInst: 'flute', arpInst: 'pluck', bassInst: 'bass', pad: true,
     chords: [
@@ -91,7 +91,7 @@ export const TRACKS = {
     ],
     bass: 'r--.r-..f--.o-..', arp: '0.120.120.120.12', drums: { k: 'x.......x.......', s: '....x.......x...', h: '..x...x...x...x.', c: '..............x.' },
   },
-  /** Arena fights: driving, with struck metal in the beat. */
+  /** Fights: driving, with struck metal in the beat. */
   battle: {
     bpm: 150, stepsPerBar: 16, loop: true, gain: 1.3, leadInst: 'chip', arpInst: 'pluck', bassInst: 'growl',
     chords: [
@@ -131,7 +131,7 @@ export const TRACKS = {
     ],
     bass: 'r--.f-..o--.f-..', arp: '..1...2...1..2..', drums: { k: 'x.....x.x.......', s: '...x......x.....', h: 'x.x.x.x.x.x.x.x.', c: '......x.........' },
   },
-  /** Pit stop: a music-box waltz while the welder works. */
+  /** Repair bay: a music-box waltz while the welder works. */
   rest: {
     bpm: 80, stepsPerBar: 12, loop: true, gain: 1, leadInst: 'bell', arpInst: 'pluck', bassInst: 'bass', pad: true,
     chords: ['G2 B3 D4 G4', 'E2 B3 E4 G4', 'C3 C4 E4 G4', 'D3 C4 D4 F#4', 'G2 B3 D4 G4', 'C3 C4 E4 G4', 'D3 C4 D4 F#4', 'G2 B3 D4 G4'],

@@ -5,7 +5,7 @@ import { ITEMS, type ItemId } from './data/items';
 import { PARTS, type PartId, type StarterId } from './data/parts';
 import { LEVELS, changeCues, musicFor, snap, turnCues, type AudioPrefs, type Level } from './logic/audio';
 import { classOf, partsOf, type TurnEvent } from './logic/battle';
-import { ROOM_ICON, ROOM_LABEL } from './data/tower';
+import { ROOM_ICON, ROOM_LABEL, floorLabel } from './data/tower';
 import {
   TICK_HZ, buy, guard, canBuy, currentRoom, endBattle, goTo, itemCount, leaveRest, leaveShop,
   newRun, nextRooms, replaces, rest, roomTitle, slotLabel, finalPit, takeScrap, takeLoot, takePart, takeStarter, lootPicks, toggleBag, update, useItem,
@@ -49,7 +49,7 @@ const sceneKey = () => `${state.phase}${state.battle?.over ?? ''}`;
 
 let scale = 1;
 /** Px kept free below the canvas for the text panel. Scenes whose choices are all on the canvas need less. */
-const PANEL_MIN: Partial<Record<Phase, number>> = { battle: 200, map: 236, shop: 236 };
+const PANEL_MIN: Partial<Record<Phase, number>> = { battle: 200, map: 256, shop: 262, rest: 262 };
 const PANEL_MIN_DEFAULT = 210;
 let sizedFor: Phase | null = null;
 function resize() {
@@ -183,7 +183,6 @@ function setPanel(html: string, rows: Btn[][]) {
   if (key === panelKey) return;
   panelKey = key;
   panel.innerHTML = html;
-  panel.classList.toggle('battle', s.phase === 'battle');
   for (const r of rows) {
     const row = document.createElement('div');
     row.className = 'row';
@@ -199,7 +198,7 @@ function setPanel(html: string, rows: Btn[][]) {
   }
   panel.querySelector('[data-reset]')?.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    if (confirm('Give up this run and wake up on the scrap heap again?')) perform(restart);
+    if (confirm('Give up this run and wake up at the bottom of the lab again?')) perform(restart);
   });
 }
 
@@ -226,7 +225,7 @@ function syncPanel() {
     case 'map': {
       const here = currentRoom(s), opts = nextRooms(s);
       const p = s.hero;
-      setPanel(box(`${esc(s.msg)}<div class="stats">Lv ${s.level} · ATK ${p.atk} · DEF ${p.def} · ${WEAPON_LABEL[classOf(p)!]} class${upgrades()}<br>${SLOTS.filter((k) => p.slots[k]).map((k) => `${SLOT_LABEL[k]}: ${PARTS[p.slots[k]!].name}`).join(' · ')}<br>Tap a stop for round ${here.floor + 2}: ${opts.map((rm) => `${ROOM_ICON[rm.kind]} ${ROOM_LABEL[rm.kind]}`).join(' · ')}</div>`), []);
+      setPanel(box(`${esc(s.msg)}<div class="stats">Lv ${s.level} · ATK ${p.atk} · DEF ${p.def} · ${WEAPON_LABEL[classOf(p)!]} class${upgrades()}<br>${SLOTS.filter((k) => p.slots[k]).map((k) => `${SLOT_LABEL[k]}: ${PARTS[p.slots[k]!].name}`).join(' · ')}<br>Tap a room on ${floorLabel(here.floor + 1)} to climb: ${opts.map((rm) => `${ROOM_ICON[rm.kind]} ${ROOM_LABEL[rm.kind]}`).join(' · ')}</div>`), []);
       return;
     }
     case 'battle': {
@@ -246,7 +245,7 @@ function syncPanel() {
     case 'rest':
       setPanel(box(esc(s.msg)), [[
         ...(s.rested ? [] : [{ label: finalPit(s) ? 'Full repair and charge' : 'Repair +50% HP, full charge', cls: 'yes', act: () => rest(s) }]),
-        { label: s.rested ? 'Onward' : 'Skip', cls: s.rested ? 'yes' : 'no', act: () => leaveRest(s) },
+        { label: s.rested ? 'Keep climbing' : 'Skip', cls: s.rested ? 'yes' : 'no', act: () => leaveRest(s) },
       ]]);
       return;
     case 'victory':
