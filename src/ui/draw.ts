@@ -4,17 +4,16 @@ import { ITEMS, type ItemId } from '../data/items';
 import { PARTS, STARTERS, type PartId, type StarterId } from '../data/parts';
 import { ROOM_ICON, ROOM_NAME, TOWER } from '../data/tower';
 import type { Room } from '../logic/map';
-import { currentRoom, type RunState } from '../logic/run';
+import { currentRoom, slotLabel, type RunState } from '../logic/run';
 import { ENEMY_MOVES, type EnemyId } from '../data/enemies';
 import type { Buffs, Hero } from '../logic/battle';
 import { NARRATOR } from '../data/narrator';
 import type { SpriteId } from '../data/sprites';
+import { BATTLE_H, SHOP_SLOTS, VIEW_H, VIEW_W, battleTiles, deckRects, pickRects, type Info, type Rect, type Tile } from '../logic/deck';
 import { drawSprite } from './sprites';
 
 type Ctx = CanvasRenderingContext2D;
 
-/** Logical canvas size; scaled to fit the phone in main.ts. */
-export const VIEW_W = 360, VIEW_H = 460;
 /** Scrap (currency) symbol; the variation selector asks iOS for the plain glyph instead of an emoji. */
 export const SCRAP = '\u2699\uFE0E';
 
@@ -239,7 +238,8 @@ function hologram(c: Ctx, x: number, y: number, r: number, tick: number) {
 
 /** Map layout: round rows bottom (R1) to top, TOWER.lanes columns. Shared with tap hit-testing in main.ts. */
 const MAP_TOP = 62, MAP_BOTTOM = VIEW_H - 22, MAP_X0 = 112, MAP_DX = 84;
-export const MAP_HIT_R = 22;
+/** Reach of a tap on a stop. Neighbours are 84 apart and only one row is open at a time, so this can be generous. */
+export const MAP_HIT_R = 42;
 export function roomPos(rm: Room): { x: number; y: number } {
   const dy = (MAP_BOTTOM - MAP_TOP) / (TOWER.floors - 1);
   return { x: MAP_X0 + rm.lane * MAP_DX, y: MAP_BOTTOM - rm.floor * dy };
@@ -333,23 +333,71 @@ export function drawBattle(c: Ctx, s: RunState) {
   if (el) text(c, el, 26 + c.measureText(e.name).width, 59, 11, '#5a6178', 'left', false);
   bar(c, 20, 82, 170, b.foeHp, b.foeMaxHp, b.foeHp ? '#3fb36a' : '#dd5a4a', 'HP');
   buffTags(c, b.foeBuffs, 14, 104);
-  buffTags(c, b.myBuffs, VIEW_W - 196, VIEW_H - 102);
-  card(c, VIEW_W - 200, VIEW_H - 82, 190, 72);
-  text(c, 'You', VIEW_W - 190, VIEW_H - 82 + 14, 15, '#24283a', 'left');
-  const f = p.hp / p.maxHp;
-  bar(c, VIEW_W - 190, VIEW_H - 82 + 34, 170, p.hp, p.maxHp, f > 0.5 ? '#3fb36a' : f > 0.2 ? '#e3b23c' : '#dd5a4a', 'HP');
-  bar(c, VIEW_W - 190, VIEW_H - 82 + 56, 170, p.energy, p.maxEnergy, '#e0a52a', 'Battery');
+  // Your own HP and battery are in the status line above the canvas.
+  buffTags(c, b.myBuffs, 190, 350);
+  drawDeck(c, s);
   floorTag(c, s);
 }
 
-export const SHOP_SLOTS = [0, 1, 2, 3].map((i) => ({ x: 104 + (i % 2) * 80, y: 120 + Math.floor(i / 2) * 104, w: 70, h: 92 }));
+const tileColor = ({ act }: Tile) => (act.kind === 'part' ? partColor(act.id) : act.kind === 'item' ? '#3a4a72' : act.kind === 'continue' ? '#2f8f6a' : '#6b6f80');
+
+/** The action tiles under the arena. Tapping one plays it (see main.ts). */
+function drawDeck(c: Ctx, s: RunState) {
+  c.fillStyle = '#1d2433'; c.fillRect(0, 376, VIEW_W, BATTLE_H - 376);
+  const tiles = battleTiles(s), rects = deckRects(tiles.length);
+  tiles.forEach((t, i) => {
+    const { x, y, w, h } = rects[i], cx = x + w / 2, cy = y + h / 2;
+    c.globalAlpha = t.off ? 0.4 : 1;
+    c.fillStyle = tileColor(t); rr(c, x, y, w, h, 10); c.fill();
+    c.fillStyle = '#ffffff26'; rr(c, x, y, w, 3, 1.5); c.fill();
+    // Names break at the space on narrow tiles, so the longest part name stays readable with every slot full.
+    const lines = w < 105 ? t.label.split(' ') : [t.label];
+    const top = cy - (t.sub ? 9 : 0) - (lines.length - 1) * 7;
+    lines.forEach((l, k) => text(c, l, cx, top + k * 14, 13.5, '#fff'));
+    if (t.sub) {
+      const icon = t.act.kind === 'part' ? t.act.id : null, sy = y + h - 12;
+      if (icon) partIcon(c, icon, cx - 15, sy, 8, 0);
+      text(c, t.sub, cx + (icon ? 10 : 0), sy, 12, '#ffffffdd');
+    }
+  });
+  c.globalAlpha = 1;
+}
+
+/** Splits text into lines no wider than w, in the current font. */
+function wrap(c: Ctx, s: string, w: number): string[] {
+  const out: string[] = [];
+  let line = '';
+  for (const word of s.split(' ')) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && c.measureText(next).width > w) { out.push(line); line = word; } else line = next;
+  }
+  return [...out, line];
+}
+
+/** Description card shown while a skill or item is held. Sits above the finger where there is room, else below. */
+export function drawInfo(c: Ctx, info: Info, r: Rect, height: number) {
+  const w = 300, x = Math.max(8, Math.min(VIEW_W - w - 8, r.x + r.w / 2 - w / 2)), LH = 20;
+  c.font = '15px -apple-system, sans-serif';
+  const lines = info.lines.flatMap((l) => wrap(c, l, w - 32)), h = 48 + lines.length * LH;
+  const y = r.y - h - 12 >= 8 ? r.y - h - 12 : Math.min(height - h - 8, r.y + r.h + 12);
+  c.strokeStyle = '#ffd34d'; c.lineWidth = 3; rr(c, r.x, r.y, r.w, r.h, 10); c.stroke();
+  c.fillStyle = '#f7f3ea'; c.strokeStyle = '#3a4560'; rr(c, x, y, w, h, 12); c.fill(); c.stroke();
+  text(c, info.title, x + 16, y + 21, 17, '#24283a', 'left');
+  lines.forEach((l, i) => text(c, l, x + 16, y + 46 + i * LH, 15, '#46506a', 'left', false));
+}
+
+/** Brief highlight on whatever was just tapped. */
+export function drawTapped(c: Ctx, r: Rect) {
+  c.fillStyle = '#ffffff55'; rr(c, r.x, r.y, r.w, r.h, 10); c.fill();
+}
 
 function product(c: Ctx, kind: 'item' | 'part', id: string, cx: number, cy: number, tick: number) {
   if (kind === 'part') { partIcon(c, id as PartId, cx, cy, 22, tick); return; }
   c.save(); c.translate(cx, cy); itemIcon(c, id as ItemId); c.restore();
 }
 
-export function drawShop(c: Ctx, s: RunState, sel: number | null) {
+/** Each shelf shows the item, its name and its price; tapping it buys it. */
+export function drawShop(c: Ctx, s: RunState) {
   garage(c, '#4b5675', '#3e4862', '#b7b4c4', '#a8a5b6');
   // steel shelving unit with an awning
   const mx = 80, my = 50, mw = 200, mh = 340;
@@ -362,12 +410,15 @@ export function drawShop(c: Ctx, s: RunState, sel: number | null) {
   c.fillStyle = '#8b98ae'; for (const y of [212, 316]) c.fillRect(mx + 14, y, mw - 28, 5);
   s.shop?.forEach((slot, i) => {
     const r = SHOP_SLOTS[i];
-    c.fillStyle = i === sel ? '#ffd34d44' : '#ffffff10'; rr(c, r.x, r.y, r.w, r.h, 8); c.fill();
-    if (i === sel) { c.strokeStyle = '#ffd34d'; c.lineWidth = 2; rr(c, r.x, r.y, r.w, r.h, 8); c.stroke(); }
-    if (!slot.sold) product(c, slot.kind, slot.id, r.x + r.w / 2, r.y + 38 + 2, s.tick);
-    else text(c, 'SOLD', r.x + r.w / 2, r.y + 38, 13, '#8f9ab5');
-    c.fillStyle = '#f7f3ea'; rr(c, r.x + 10, r.y + r.h - 24, r.w - 20, 18, 9); c.fill();
-    text(c, `${SCRAP} ${slot.price}`, r.x + r.w / 2, r.y + r.h - 15, 12, '#24283a');
+    const cx = r.x + r.w / 2, poor = !slot.sold && slot.price > s.scrap;
+    c.fillStyle = slot.sold ? '#ffffff08' : '#ffffff1c'; rr(c, r.x, r.y, r.w, r.h, 8); c.fill();
+    if (slot.sold) { text(c, 'SOLD', cx, r.y + r.h / 2, 13, '#8f9ab5'); return; }
+    c.globalAlpha = poor ? 0.45 : 1;
+    product(c, slot.kind, slot.id, cx, r.y + 26, s.tick);
+    text(c, slotLabel(slot), cx, r.y + 59, 11, '#f3efe6');
+    c.fillStyle = poor ? '#c9cfdb' : '#ffd34d'; rr(c, r.x + 9, r.y + r.h - 25, r.w - 18, 20, 10); c.fill();
+    text(c, `${SCRAP} ${slot.price}`, cx, r.y + r.h - 15, 13, '#24283a');
+    c.globalAlpha = 1;
   });
   hazard(c, mx + 14, my + mh - 40, mw - 28, 12);
   drawHelper(c, 'scooplet', 50, VIEW_H - 34, 74, s.tick);
@@ -456,9 +507,15 @@ export function drawReward(c: Ctx, s: RunState) {
     if (l.part) { const id = l.part; picks.push([PARTS[id].name, () => partIcon(c, id, 0, 0, 27, s.tick)]); }
     picks.push([ITEMS[l.gear].name, () => { c.scale(1.2, 1.2); itemIcon(c, l.gear); }]);
     picks.push([`${l.scrap} scrap`, () => cog(c, 0, 0, 24, s.tick / 60)]);
-  } else for (const id of s.reward?.offers ?? []) picks.push([PARTS[id].name, () => partIcon(c, id, 0, 0, 30, s.tick)]);
+  } else if (s.reward) {
+    for (const id of s.reward.offers) picks.push([PARTS[id].name, () => partIcon(c, id, 0, 0, 30, s.tick)]);
+    picks.push([`${s.reward.skipScrap} scrap`, () => cog(c, 0, 0, 24, s.tick / 60)]);
+  }
+  const rects = pickRects(picks.length);
   picks.forEach(([label, art], i) => {
-    const x = cx + (i - (picks.length - 1) / 2) * 112, y = cy - 134 + Math.sin(s.tick / 20 + i) * 6;
+    const r = rects[i], x = r.x + r.w / 2, y = cy - 134 + Math.sin(s.tick / 20 + i) * 3;
+    // a plate behind each find marks it as tappable
+    c.fillStyle = '#1d243366'; c.strokeStyle = '#ffd34d'; c.lineWidth = 2; rr(c, r.x, r.y, r.w, r.h, 12); c.fill(); c.stroke();
     c.save(); c.translate(x, y); art(); c.restore();
     c.font = 'bold 12px -apple-system, sans-serif';
     const w = c.measureText(label).width + 16;

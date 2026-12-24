@@ -243,6 +243,9 @@ export function canTakeLoot(s: RunState, pick: LootPick): boolean {
   return pick !== 'part' || (!!s.loot.part && canInstall(s, s.loot.part));
 }
 
+/** What a salvage stop offers, in display order. */
+export const lootPicks = (s: RunState): LootPick[] => (['part', 'gear', 'scrap'] as const).filter((k) => canTakeLoot(s, k));
+
 export function takeLoot(s: RunState, pick: LootPick): void {
   if (!canTakeLoot(s, pick)) return;
   const l = s.loot!;
