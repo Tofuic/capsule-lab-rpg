@@ -22,7 +22,7 @@ Everything you choose is on the game screen; nothing is repeated below it. Tap a
 | Tap | Use it | Buy it | Take it | Go there |
 | Hold 0.35 s | Show details | Show details | Show details | - |
 
-Lifting after a hold, or sliding off, does nothing. A line at the top always shows HP, battery and scrap.
+Lifting after a hold, or sliding off, does nothing. There are no buttons below the game screen: Leave, Repair, Continue and so on are tiles at its bottom edge. A line at the top always shows HP, battery and scrap. Give up is in the menu, top right.
 
 ## You are the robot
 ```
@@ -111,7 +111,7 @@ Everything is synthesized in the browser with Web Audio from the tables in `src/
 
 Hammers clang, spinners grind, flippers hiss and thud; heavy moves (power 14+) add a boom. The foe's reply sounds 0.45 s after your action. `takeTurn` returns a list of turn events, and `src/logic/audio.ts` (pure, tested) turns events and state changes into sounds. `src/ui/audio.ts` plays them.
 
-The speaker button sets music and sounds separately (Off / Low / Mid / High), saved under its own versioned localStorage key. Audio starts on the first tap, as iOS requires. Where Safari supports `navigator.audioSession`, the game asks for the `ambient` type, which is meant to respect the silent switch and mix with your own music.
+The menu button (top right) sets music and sounds separately (Off / Low / Mid / High), saved under its own versioned localStorage key. Audio starts on the first tap, as iOS requires. Where Safari supports `navigator.audioSession`, the game asks for the `ambient` type, which is meant to respect the silent switch and mix with your own music.
 
 ## Dev
 ```

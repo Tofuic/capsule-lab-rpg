@@ -11,11 +11,11 @@ import {
   newRun, nextRooms, replaces, rest, roomTitle, slotLabel, finalPit, takeScrap, takeLoot, takePart, takeStarter, lootPicks, toggleBag, update, useItem,
   usePart, type Phase, type RunState,
 } from './logic/run';
-import { battleTiles, deckRects, hitNearest, hitRect, pickRects, SHOP_SLOTS, VIEW_W, itemInfo, partInfo, tileInfo, viewH, type Info, type Rect, type TileAct } from './logic/deck';
+import { deckRects, deckTiles, hitNearest, hitRect, pickRects, SHOP_SLOTS, VIEW_W, itemInfo, partInfo, tileInfo, viewH, type Info, type Rect, type TileAct } from './logic/deck';
 import { NARRATOR } from './data/narrator';
 import { narrate } from './logic/narrator';
 import { load, store } from './logic/save';
-import { STARTER_SPOTS, SCRAP, MAP_HIT_R, roomPos, drawBattle, drawInfo, drawTapped, drawEnd, drawMap, drawPick, drawRest, drawReward, drawShop } from './ui/draw';
+import { STARTER_SPOTS, SCRAP, MAP_HIT_R, roomPos, drawBattle, drawDeck, drawInfo, drawTapped, drawEnd, drawMap, drawPick, drawRest, drawReward, drawShop } from './ui/draw';
 import { getPrefs, initAudio, playCues, setMusic, setPrefs } from './ui/audio';
 import { loadSprites } from './ui/sprites';
 
@@ -49,8 +49,8 @@ const sceneKey = () => `${state.phase}${state.battle?.over ?? ''}`;
 
 let scale = 1;
 /** Px kept free below the canvas for the text panel. Scenes whose choices are all on the canvas need less. */
-const PANEL_MIN: Partial<Record<Phase, number>> = { battle: 200, map: 256, shop: 262, rest: 262 };
-const PANEL_MIN_DEFAULT = 210;
+const PANEL_MIN: Partial<Record<Phase, number>> = { battle: 190, map: 242 };
+const PANEL_MIN_DEFAULT = 192;
 let sizedFor: Phase | null = null;
 function resize() {
   const phase = state.phase, VIEW_H = viewH(phase);
@@ -79,13 +79,13 @@ const held = () => !!press?.hot.info && performance.now() - press.since >= HOLD_
 
 /** Everything touchable in the current scene. The map is handled in hotAt, by distance. */
 function hotspots(): Hot[] {
+  const tiles = deckTiles(state), rects = deckRects(tiles.length, state.phase);
+  return [...sceneSpots(), ...tiles.map((t, i): Hot => ({ r: rects[i], info: tileInfo(state, t), act: t.off ? null : () => play(t.act) }))];
+}
+function sceneSpots(): Hot[] {
   const s = state;
   switch (s.phase) {
-    case 'pick': return STARTER_SPOTS.map((p) => ({ r: { x: p.x - 54, y: p.y - 34, w: 108, h: 110 }, info: partInfo(s, p.id), act: () => { pickSel = p.id; } }));
-    case 'battle': {
-      const tiles = battleTiles(s), rects = deckRects(tiles.length);
-      return tiles.map((t, i) => ({ r: rects[i], info: tileInfo(s, t), act: t.off ? null : () => play(t.act) }));
-    }
+    case 'pick': return STARTER_SPOTS.map((p) => ({ r: { x: p.x - 54, y: p.y - 34, w: 108, h: 110 }, info: partInfo(s, p.id), act: () => { if (pickSel === p.id) { takeStarter(s, p.id); pickSel = null; } else pickSel = p.id; } }));
     case 'shop': return s.shop!.flatMap((slot, i): Hot[] => (slot.sold ? [] : [{
       r: SHOP_SLOTS[i],
       info: slot.kind === 'part' ? partInfo(s, slot.id as PartId) : itemInfo(slot.id as ItemId),
@@ -117,6 +117,10 @@ function play(a: TileAct): TurnEvent[] | void {
     case 'guard': return guard(state);
     case 'bag': return toggleBag(state);
     case 'continue': return endBattle(state);
+    case 'leaveShop': return leaveShop(state);
+    case 'rest': return rest(state);
+    case 'leaveRest': return leaveRest(state);
+    case 'restart': return restart();
   }
 }
 
@@ -173,33 +177,13 @@ function syncStatus() {
 }
 
 // ---- panel (DOM) ----
-type Btn = { label: string; cls?: string; off?: boolean; act: () => TurnEvent[] | void };
 let panelKey = '';
-function setPanel(html: string, rows: Btn[][]) {
-  const s = state, over = s.phase === 'victory' || s.phase === 'defeat';
-  const quit = s.phase === 'pick' || over ? '' : '<button class="small" data-reset>Give up</button>';
-  html = `<div class="ohm"><i>${NARRATOR.icon}</i><span><b>${NARRATOR.name}</b> ${esc(narrate(s))}</span>${quit}</div>${html}`;
-  const key = html + JSON.stringify(rows.map((r) => r.map((b) => [b.label, b.cls, b.off])));
-  if (key === panelKey) return;
-  panelKey = key;
+/** Story and messages only. Everything you can do is on the canvas. */
+function setPanel(html: string) {
+  html = `<div class="ohm"><i>${NARRATOR.icon}</i><span><b>${NARRATOR.name}</b> ${esc(narrate(state))}</span></div>${html}`;
+  if (html === panelKey) return;
+  panelKey = html;
   panel.innerHTML = html;
-  for (const r of rows) {
-    const row = document.createElement('div');
-    row.className = 'row';
-    for (const b of r) {
-      const el = document.createElement('button');
-      el.textContent = b.label;
-      if (b.cls) el.className = b.cls;
-      el.disabled = !!b.off;
-      el.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!b.off) perform(b.act); });
-      row.appendChild(el);
-    }
-    panel.appendChild(row);
-  }
-  panel.querySelector('[data-reset]')?.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    if (confirm('Give up this run and wake up at the bottom of the lab again?')) perform(restart);
-  });
 }
 
 function restart() {
@@ -216,43 +200,37 @@ const upgrades = () => (state.gear.length ? ` · Upgrades: ${state.gear.map((g) 
 function syncPanel() {
   const s = state;
   switch (s.phase) {
-    case 'pick': {
-      const rows: Btn[][] = [];
-      if (pickSel) { const id = pickSel; rows.push([{ label: `Fit the ${PARTS[id].name}`, cls: 'yes', act: () => { takeStarter(s, id); pickSel = null; } }]); }
-      setPanel(box(esc(s.msg)) + hint('Tap a part to try it on'), rows);
+    case 'pick':
+      setPanel(box(esc(s.msg)) + hint(pickSel ? 'Tap again to fit it' : 'Tap a part to try it on'));
       return;
-    }
     case 'map': {
       const here = currentRoom(s), opts = nextRooms(s);
       const p = s.hero;
-      setPanel(box(`${esc(s.msg)}<div class="stats">Lv ${s.level} · ATK ${p.atk} · DEF ${p.def} · ${WEAPON_LABEL[classOf(p)!]} class${upgrades()}<br>${SLOTS.filter((k) => p.slots[k]).map((k) => `${SLOT_LABEL[k]}: ${PARTS[p.slots[k]!].name}`).join(' · ')}<br>Tap a room on ${floorLabel(here.floor + 1)} to climb: ${opts.map((rm) => `${ROOM_ICON[rm.kind]} ${ROOM_LABEL[rm.kind]}`).join(' · ')}</div>`), []);
+      setPanel(box(`${esc(s.msg)}<div class="stats">Lv ${s.level} · ATK ${p.atk} · DEF ${p.def} · ${WEAPON_LABEL[classOf(p)!]} class${upgrades()}<br>${SLOTS.filter((k) => p.slots[k]).map((k) => `${SLOT_LABEL[k]}: ${PARTS[p.slots[k]!].name}`).join(' · ')}<br>Tap a room on ${floorLabel(here.floor + 1)} to climb: ${opts.map((rm) => `${ROOM_ICON[rm.kind]} ${ROOM_LABEL[rm.kind]}`).join(' · ')}</div>`));
       return;
     }
     case 'battle': {
       // The foe's next move is the bubble on the canvas, the actions are the tiles below it.
-      setPanel(box(s.battle!.log.map(esc).join('<br>')) + (s.battle!.over ? '' : hint('Tap to use')), []);
+      setPanel(box(s.battle!.log.map(esc).join('<br>')) + (s.battle!.over ? '' : hint('Tap to use')));
       return;
     }
     case 'reward':
     case 'treasure':
-      setPanel(box(esc(s.msg)) + hint('Tap one to take it'), []);
+      setPanel(box(esc(s.msg)) + hint('Tap one to take it'));
       return;
     case 'shop': {
       const bag = (Object.keys(s.bag) as ItemId[]).map((id) => `${ITEMS[id].name} ×${itemCount(s, id)}`).join(', ');
-      setPanel(box(`${esc(shopNote ?? s.msg)}${bag ? `<div class="stats">Toolbox: ${bag}</div>` : ''}`) + hint('Tap to buy'), [[{ label: 'Leave', cls: 'no', act: () => leaveShop(s) }]]);
+      setPanel(box(`${esc(shopNote ?? s.msg)}${bag ? `<div class="stats">Toolbox: ${bag}</div>` : ''}`) + hint('Tap to buy'));
       return;
     }
     case 'rest':
-      setPanel(box(esc(s.msg)), [[
-        ...(s.rested ? [] : [{ label: finalPit(s) ? 'Full repair and charge' : 'Repair +50% HP, full charge', cls: 'yes', act: () => rest(s) }]),
-        { label: s.rested ? 'Keep climbing' : 'Skip', cls: s.rested ? 'yes' : 'no', act: () => leaveRest(s) },
-      ]]);
+      setPanel(box(esc(s.msg)));
       return;
     case 'victory':
     case 'defeat': {
       const p = s.hero;
       const sum = `<div class="stats">${partsOf(p).map((k) => PARTS[k].name).join(', ')}<br>Scrap left: ${SCRAP} ${s.scrap}${upgrades()}</div>`;
-      setPanel(box(esc(s.msg) + sum), [[{ label: 'Wake up again', cls: 'yes', act: restart }]]);
+      setPanel(box(esc(s.msg) + sum));
       return;
     }
   }
@@ -270,11 +248,12 @@ function draw() {
     case 'treasure': drawReward(ctx, s); break;
     default: drawEnd(ctx, s);
   }
+  drawDeck(ctx, s);
   if (press && held()) drawInfo(ctx, press.hot.info!, press.hot.r, viewH(s.phase));
   else if (press?.hot.act) drawTapped(ctx, press.hot.r);
 }
 
-// ---- sound settings (button over the canvas, opens a small sheet) ----
+// ---- menu (button over the canvas, opens a small sheet: sound levels, give up) ----
 const soundBtn = document.getElementById('sound')!, sheet = document.getElementById('sound-sheet')!;
 function syncSound() {
   const p = getPrefs();
@@ -305,7 +284,19 @@ for (const [bus, label] of [['music', 'Music'], ['sfx', 'Sounds']] as const) {
   });
   sheet.append(row);
 }
-soundBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); sheet.hidden = !sheet.hidden; playCues([{ id: 'tap', at: 0 }]); syncSound(); });
+// Giving up takes two taps on the same button, so no browser dialog is needed.
+const quitBtn = Object.assign(document.createElement('button'), { className: 'quit' });
+let quitArmed = false;
+const armQuit = (on: boolean) => { quitArmed = on; quitBtn.textContent = on ? 'Tap again to give up this run' : 'Give up run'; quitBtn.classList.toggle('armed', on); };
+quitBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (!quitArmed) { armQuit(true); return; }
+  perform(restart);
+  sheet.hidden = true;
+  syncSound();
+});
+sheet.append(quitBtn);
+soundBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); armQuit(false); sheet.hidden = !sheet.hidden; playCues([{ id: 'tap', at: 0 }]); syncSound(); });
 // Tapping anywhere else closes the sheet (and still does whatever was tapped).
 window.addEventListener('pointerdown', (e) => {
   if (!sheet.hidden && !(e.target as Element).closest('#sound, #sound-sheet')) { sheet.hidden = true; syncSound(); }

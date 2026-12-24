@@ -9,7 +9,7 @@ import { ENEMY_MOVES, type EnemyId } from '../data/enemies';
 import type { Buffs, Hero } from '../logic/battle';
 import { NARRATOR } from '../data/narrator';
 import type { SpriteId } from '../data/sprites';
-import { BATTLE_H, SHOP_SLOTS, VIEW_H, VIEW_W, battleTiles, deckRects, pickRects, type Info, type Rect, type Tile } from '../logic/deck';
+import { SHOP_SLOTS, VIEW_H, VIEW_W, deckTiles, viewH, deckRects, pickRects, type Info, type Rect, type Tile } from '../logic/deck';
 import { drawSprite } from './sprites';
 
 type Ctx = CanvasRenderingContext2D;
@@ -251,7 +251,7 @@ export function drawPick(c: Ctx, s: RunState, sel: StarterId | null) {
     c.fillStyle = on ? '#ffd34d' : '#00000033'; c.beginPath(); c.ellipse(sp.x, sp.y + 28, 40, 11, 0, 0, 7); c.fill();
     partIcon(c, sp.id, sp.x, sp.y - 2 + bob, 26, s.tick);
     text(c, PARTS[sp.id].name, sp.x, sp.y + 50, 14, '#fff8ea');
-    text(c, `${WEAPON_LABEL[PARTS[sp.id].weapon]} class`, sp.x, sp.y + 67, 12, '#d3dbea');
+    text(c, on ? 'Tap again to fit' : `${WEAPON_LABEL[PARTS[sp.id].weapon]} class`, sp.x, sp.y + 67, on ? 13 : 12, on ? '#ffd34d' : '#d3dbea');
   }
   floorTag(c, s);
 }
@@ -385,25 +385,29 @@ export function drawBattle(c: Ctx, s: RunState) {
   buffTags(c, b.foeBuffs, 14, 104);
   // Your own HP and battery are in the status line above the canvas.
   buffTags(c, b.myBuffs, 190, 350);
-  drawDeck(c, s);
   floorTag(c, s);
 }
 
-const tileColor = ({ act }: Tile) => (act.kind === 'part' ? partColor(act.id) : act.kind === 'item' ? '#3a4a72' : act.kind === 'continue' ? '#2f8f6a' : '#6b6f80');
+/** Tiles that move the run forward are green. */
+const GO = new Set<string>(['continue', 'rest', 'restart']);
+const tileColor = (s: RunState, { act }: Tile) => (act.kind === 'part' ? partColor(act.id) : act.kind === 'item' ? '#3a4a72' : GO.has(act.kind) || (act.kind === 'leaveRest' && s.rested) ? '#2f8f6a' : '#6b6f80');
 
-/** The action tiles under the arena. Tapping one plays it (see main.ts). */
-function drawDeck(c: Ctx, s: RunState) {
-  c.fillStyle = '#1d2433'; c.fillRect(0, 376, VIEW_W, BATTLE_H - 376);
-  const tiles = battleTiles(s), rects = deckRects(tiles.length);
+/** The action tiles under the scene. Tapping one plays it (see main.ts). */
+export function drawDeck(c: Ctx, s: RunState) {
+  const tiles = deckTiles(s), rects = deckRects(tiles.length, s.phase);
+  if (!tiles.length) return;
+  const top = rects[0].y - 6;
+  c.fillStyle = '#1d2433'; c.fillRect(0, top, VIEW_W, viewH(s.phase) - top);
   tiles.forEach((t, i) => {
     const { x, y, w, h } = rects[i], cx = x + w / 2, cy = y + h / 2;
     c.globalAlpha = t.off ? 0.4 : 1;
-    c.fillStyle = tileColor(t); rr(c, x, y, w, h, 10); c.fill();
+    c.fillStyle = tileColor(s, t); rr(c, x, y, w, h, 10); c.fill();
     c.fillStyle = '#ffffff26'; rr(c, x, y, w, 3, 1.5); c.fill();
     // Names break at the space on narrow tiles, so the longest part name stays readable with every slot full.
+    const big = !t.sub && t.act.kind !== 'bag';
     const lines = w < 105 ? t.label.split(' ') : [t.label];
     const top = cy - (t.sub ? 9 : 0) - (lines.length - 1) * 7;
-    lines.forEach((l, k) => text(c, l, cx, top + k * 14, 13.5, '#fff'));
+    lines.forEach((l, k) => text(c, l, cx, top + k * 14, big ? 17 : 13.5, '#fff'));
     if (t.sub) {
       const icon = t.act.kind === 'part' ? t.act.id : null, sy = y + h - 12;
       if (icon) partIcon(c, icon, cx - 15, sy, 8, 0);

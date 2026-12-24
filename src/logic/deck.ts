@@ -2,7 +2,7 @@ import { SLOT_LABEL, WEAPON_LABEL } from '../data/hero';
 import { ITEMS, type ItemId } from '../data/items';
 import { PARTS, type PartId } from '../data/parts';
 import { ENERGY_REGEN, GUARD_ENERGY, partsOf } from './battle';
-import { canUsePart, itemCount, replaces, type Phase, type RunState } from './run';
+import { canUsePart, finalPit, itemCount, replaces, type Phase, type RunState } from './run';
 
 /** Everything that can be tapped on the game screen: what the tiles are, and where they sit in logical canvas pixels. */
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -10,14 +10,31 @@ export interface Rect { x: number; y: number; w: number; h: number }
 export const VIEW_W = 360, VIEW_H = 460;
 /** Battles use a taller view: the arena, then a deck of action tiles below the hero. */
 export const BATTLE_H = 508;
-export const viewH = (phase: Phase): number => (phase === 'battle' ? BATTLE_H : VIEW_H);
-const DECK = { x: 8, y: 382, w: VIEW_W - 16, h: 118, gap: 6 };
+/** Shop, repair bay and end screens add one row of tiles below the scene. */
+export const BAR_H = 518;
+const BAR_PHASES: Phase[] = ['shop', 'rest', 'victory', 'defeat'];
+export const viewH = (phase: Phase): number => (phase === 'battle' ? BATTLE_H : BAR_PHASES.includes(phase) ? BAR_H : VIEW_H);
+const GAP = 6, BATTLE_DECK: Rect = { x: 8, y: 382, w: VIEW_W - 16, h: 118 }, BAR: Rect = { x: 8, y: 464, w: VIEW_W - 16, h: 48 };
 
-export type TileAct = { kind: 'part'; id: PartId } | { kind: 'item'; id: ItemId } | { kind: 'guard' | 'bag' | 'continue' };
+export type TileAct = { kind: 'part'; id: PartId } | { kind: 'item'; id: ItemId } | { kind: 'guard' | 'bag' | 'continue' | 'leaveShop' | 'rest' | 'leaveRest' | 'restart' };
 export interface Tile { label: string; sub: string; off: boolean; act: TileAct }
 
-/** The tiles a battle shows right now: parts, Guard and Toolbox; or the open toolbox; or Continue once it is over. */
-export function battleTiles(s: RunState): Tile[] {
+const plain = (label: string, kind: 'leaveShop' | 'rest' | 'leaveRest' | 'restart'): Tile => ({ label, sub: '', off: false, act: { kind } });
+
+/** The action tiles at the bottom of the game screen, for any scene. Empty where the scene itself is tapped. */
+export function deckTiles(s: RunState): Tile[] {
+  switch (s.phase) {
+    case 'battle': return battleTiles(s);
+    case 'shop': return [plain('Leave', 'leaveShop')];
+    case 'rest': return s.rested ? [plain('Onward', 'leaveRest')] : [plain(finalPit(s) ? 'Full repair' : 'Repair +50% HP', 'rest'), plain('Skip', 'leaveRest')];
+    case 'victory':
+    case 'defeat': return [plain('Wake up again', 'restart')];
+    default: return [];
+  }
+}
+
+/** Battle: parts, Guard and Toolbox; or the open toolbox; or Continue once it is over. */
+function battleTiles(s: RunState): Tile[] {
   const b = s.battle;
   if (!b) return [];
   if (b.over) return [{ label: 'Continue', sub: '', off: false, act: { kind: 'continue' } }];
@@ -36,13 +53,14 @@ export function battleTiles(s: RunState): Tile[] {
 }
 
 /** Lays n tiles out in at most two rows that always fill the deck, so a full set of parts still fits. */
-export function deckRects(n: number): Rect[] {
+export function deckRects(n: number, phase: Phase): Rect[] {
+  const DECK = phase === 'battle' ? BATTLE_DECK : BAR;
   const rows = n <= 3 ? 1 : 2, first = Math.ceil(n / rows);
-  const h = (DECK.h - DECK.gap * (rows - 1)) / rows;
+  const h = (DECK.h - GAP * (rows - 1)) / rows;
   return Array.from({ length: n }, (_, i) => {
     const row = i < first ? 0 : 1, inRow = row ? n - first : first, col = row ? i - first : i;
-    const w = (DECK.w - DECK.gap * (inRow - 1)) / inRow;
-    return { x: DECK.x + col * (w + DECK.gap), y: DECK.y + row * (h + DECK.gap), w, h };
+    const w = (DECK.w - GAP * (inRow - 1)) / inRow;
+    return { x: DECK.x + col * (w + GAP), y: DECK.y + row * (h + GAP), w, h };
   });
 }
 
@@ -82,6 +100,7 @@ export function tileInfo(s: RunState, { act }: Tile): Info | null {
     case 'item': return itemInfo(act.id);
     case 'guard': return { title: 'Guard', lines: [`Halves the next hit and recharges ${GUARD_ENERGY + ENERGY_REGEN}⚡ in total this turn.`] };
     case 'bag': return s.battle?.bagOpen ? null : { title: 'Toolbox', lines: ['Repair Kits and Battery Packs you carry. Using one takes your turn.'] };
-    case 'continue': return null;
+    case 'rest': return { title: 'Repair', lines: [finalPit(s) ? 'Repairs all HP and fully charges the battery.' : 'Repairs half your HP and fully charges the battery.'] };
+    default: return null;
   }
 }
