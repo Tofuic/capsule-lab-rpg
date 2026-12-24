@@ -5,7 +5,7 @@ import { ITEMS, type ItemId } from './data/items';
 import { PARTS, STARTERS, type PartId, type StarterId } from './data/parts';
 import { LEVELS, changeCues, musicFor, snap, turnCues, type AudioPrefs, type Level } from './logic/audio';
 import { GUARD_ENERGY, ENERGY_REGEN, classOf, intentLabel, partLabel, partsOf, type TurnEvent } from './logic/battle';
-import { ROOM_ICON, ROOM_LABEL } from './data/tower';
+import { ROOM_ICON, ROOM_LABEL, floorLabel } from './data/tower';
 import {
   TICK_HZ, buy, guard, canBuy, canInstall, canTakeLoot, canUsePart, currentRoom, endBattle, goTo, itemCount, leaveRest, leaveShop,
   newRun, nextRooms, replaces, rest, roomTitle, slotLabel, finalPit, takeScrap, takeLoot, takePart, takeStarter, toggleBag, update, useItem,
@@ -103,7 +103,7 @@ function setPanel(html: string, rows: Btn[][]) {
   }
   panel.querySelector('[data-reset]')?.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    if (confirm('Give up this run and wake up on the scrap heap again?')) perform(restart);
+    if (confirm('Give up this run and wake up at the bottom of the lab again?')) perform(restart);
   });
 }
 
@@ -141,7 +141,7 @@ function syncPanel() {
       const here = currentRoom(s), opts = nextRooms(s);
       const dir = (lane: number) => (opts.length < 2 ? '▲' : lane < here.lane ? '◀' : lane > here.lane ? '▶' : '▲');
       const p = s.hero;
-      setPanel(box(`${esc(s.msg)}<div class="stats">Lv ${s.level} · ATK ${p.atk} · DEF ${p.def} · ${WEAPON_LABEL[classOf(p)!]} class${upgrades()}<br>${SLOTS.filter((k) => p.slots[k]).map((k) => `${SLOT_LABEL[k]}: ${PARTS[p.slots[k]!].name}`).join(' · ')}<br>Tap a stop for round ${here.floor + 2}.</div>`),
+      setPanel(box(`${esc(s.msg)}<div class="stats">Lv ${s.level} · ATK ${p.atk} · DEF ${p.def} · ${WEAPON_LABEL[classOf(p)!]} class${upgrades()}<br>${SLOTS.filter((k) => p.slots[k]).map((k) => `${SLOT_LABEL[k]}: ${PARTS[p.slots[k]!].name}`).join(' · ')}<br>Tap a room on ${floorLabel(here.floor + 1)} to climb.</div>`),
         [opts.map((rm) => ({ label: `${dir(rm.lane)} ${ROOM_ICON[rm.kind]} ${ROOM_LABEL[rm.kind]}`, cls: `yes room-${rm.kind}`, act: () => { goTo(s, rm.id); shopSel = null; } }))]);
       return;
     }
@@ -211,7 +211,7 @@ function syncPanel() {
     case 'rest':
       setPanel(box(esc(s.msg)), [[
         ...(s.rested ? [] : [{ label: finalPit(s) ? 'Full repair and charge' : 'Repair +50% HP, full charge', cls: 'yes', act: () => rest(s) }]),
-        { label: s.rested ? 'Onward' : 'Skip', cls: s.rested ? 'yes' : 'no', act: () => leaveRest(s) },
+        { label: s.rested ? 'Keep climbing' : 'Skip', cls: s.rested ? 'yes' : 'no', act: () => leaveRest(s) },
       ]]);
       return;
     case 'victory':

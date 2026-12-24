@@ -2,6 +2,7 @@ import { ENEMIES, ENEMY_MOVES } from '../data/enemies';
 import { WEAPON_LABEL } from '../data/hero';
 import { LINES, type LineId } from '../data/narrator';
 import { PARTS } from '../data/parts';
+import { TOWER, floorLabel } from '../data/tower';
 import { classOf, effectiveness } from './battle';
 import { currentRoom, finalPit, replaces, type RunState } from './run';
 
@@ -53,7 +54,10 @@ export function narrate(s: RunState): string {
   const lines: string[] = LINES[lineFor(s)];
   const line = lines[(s.room * 7 + s.level + (s.battle?.turn ?? 0)) % lines.length];
   const foe = s.battle && ENEMIES[s.battle.enemy], right = s.hero.slots.right;
+  const left = TOWER.floors - 1 - s.floor;
   return line
+    .replace('{floor}', floorLabel(s.floor))
+    .replace('{left}', `${left} ${left === 1 ? 'floor' : 'floors'}`)
     .replace('{foe}', foe?.name ?? '')
     .replace('{foeClass}', foe?.weapon ? WEAPON_LABEL[foe.weapon] : 'Unknown')
     .replace('{part}', right ? PARTS[right].name : 'fist');

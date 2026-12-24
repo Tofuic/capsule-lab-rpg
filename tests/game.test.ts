@@ -3,7 +3,7 @@ import { HERO_BASE, SLOTS } from '../src/data/hero';
 import { ENEMIES } from '../src/data/enemies';
 import { ITEMS } from '../src/data/items';
 import { PARTS, PART_POOL, STARTERS, type StarterId } from '../src/data/parts';
-import { ROOM_ICON, TOWER, type RoomKind } from '../src/data/tower';
+import { ROOM_ICON, TOWER, floorLabel, type RoomKind } from '../src/data/tower';
 import { BUFF_TURNS, GUARD_ENERGY, ENERGY_REGEN, PERMANENT, calcDamage, classOf, effectiveness, partsOf } from '../src/logic/battle';
 import { generateMap, isValid, mapStats, routeMins, type Room } from '../src/logic/map';
 import {
@@ -30,8 +30,12 @@ const seedWith = (kind: RoomKind) => { for (let i = 1; ; i++) if (generateMap(i)
 
 const SEEDS = Array.from({ length: 1000 }, (_, i) => (i + 1) * 2654435761 | 0);
 
-describe('bracket map', () => {
-  it('has 12 rounds: wake-up, battle, branching R3-R10, final rest, boss', () => {
+describe('lab map', () => {
+  it('counts floors up from B11 to the ground', () => {
+    const labels = Array.from({ length: TOWER.floors }, (_, f) => floorLabel(f));
+    expect(labels).toEqual(['B11', 'B10', 'B9', 'B8', 'B7', 'B6', 'B5', 'B4', 'B3', 'B2', 'B1', 'G']);
+  });
+  it('has 12 floors: wake-up, battle, branching B9-B2, final rest, boss', () => {
     const m = generateMap(42);
     const kinds = (f: number) => m.filter((r) => r.floor === f).map((r) => r.kind);
     expect(Math.max(...m.map((r) => r.floor))).toBe(TOWER.floors - 1);
@@ -59,7 +63,7 @@ describe('bracket map', () => {
         for (const k of TOWER.bans[f] ?? []) expect(row.map((r) => r.kind)).not.toContain(k);
       }
       for (const r of m) {
-        // links go one floor up to a neighbouring lane; every room but the boss leads on; every room above F1 is reachable
+        // links go one floor up to a neighbouring lane; every room but the boss leads on; every room above B11 is reachable
         if (r.kind !== 'boss') expect(r.next.length).toBeGreaterThan(0);
         for (const n of r.next) {
           expect(m[n].floor).toBe(r.floor + 1);
@@ -83,7 +87,7 @@ describe('bracket map', () => {
     expect(n.battle / tot).toBeGreaterThan(0.45);
     for (const k of ['treasure', 'shop', 'rest']) expect(n[k] / tot).toBeGreaterThan(0.05);
   });
-  it('foes get tougher above R6; the boss is the Grand Compactor', () => {
+  it('foes get tougher above B6; the boss is the Grand Compactor', () => {
     expect(enemiesFor(1, false).map((e) => ENEMIES[e].weapon).sort()).toEqual(['flipper', 'hammer', 'spinner']);
     const t2 = enemiesFor(7, false);
     expect(t2.map((e) => ENEMIES[e].weapon).sort()).toEqual(['flipper', 'hammer', 'spinner']);
@@ -116,7 +120,7 @@ describe('moving on', () => {
   });
 });
 
-describe('round 1: wake up', () => {
+describe('B11: wake up', () => {
   it('you start as a bare tin body with only the fist', () => {
     const s = newRun(1);
     expect(s.hero).toMatchObject(HERO_BASE);
@@ -167,7 +171,7 @@ describe('parts and slots', () => {
   });
 });
 
-describe('round 2: battle', () => {
+describe('B10: battle', () => {
   const atBattle = (seed = 7, id: StarterId = 'malletArm') => { const s = newRun(seed); takeStarter(s, id); climb(s); return s; };
   it('starts with a real foe, full hero HP and a telegraphed intent', () => {
     const s = atBattle();
@@ -178,7 +182,7 @@ describe('round 2: battle', () => {
     expect(s.hero.hp).toBe(HERO_BASE.hp);
     expect(b.intent).toBeTruthy();
   });
-  it('the round 2 foe varies with the seed', () => {
+  it('the B10 foe varies with the seed', () => {
     const seen = new Set(Array.from({ length: 30 }, (_, i) => atBattle(i + 1).battle!.enemy));
     expect(seen.size).toBe(3);
   });
@@ -277,7 +281,7 @@ describe('boss', () => {
     expect(b.enraged).toBe(true);
     expect(b.foeBuffs.atk).toEqual({ stage: 1, turns: PERMANENT });
   });
-  it('balance: a sensible run wins at least half the time per starting weapon; skipping shops/pits and only fighting rarely wins', () => {
+  it('balance: a sensible run wins at least half the time per starting weapon; skipping shops/repair bays and only fighting rarely wins', () => {
     for (const id of STARTERS) {
       let smart = 0, bare = 0;
       for (let i = 1; i <= 200; i++) { if (autoClimb(i * 7919, id, SMART).won) smart++; if (autoClimb(i * 7919, id, BARE).won) bare++; }
@@ -322,7 +326,7 @@ describe('parts shop', () => {
   });
 });
 
-describe('salvage pile', () => {
+describe('storage room', () => {
   const atCrate = () => { const s = newRun(seedWith('treasure')); takeStarter(s, 'flipPaddle'); enter(s, 'treasure'); return s; };
   it('offers a part, an upgrade and scrap; you take one', () => {
     const s = atCrate();
@@ -345,8 +349,8 @@ describe('salvage pile', () => {
   });
 });
 
-describe('pit stops', () => {
-  it('map pits repair half HP and fully recharge, once', () => {
+describe('repair bays', () => {
+  it('map repair bays repair half HP and fully recharge, once', () => {
     const s = newRun(seedWith('rest')); takeStarter(s, 'flipPaddle');
     const rm = s.map.find((r) => r.kind === 'rest' && r.floor <= TOWER.branchTo)!;
     s.room = rm.id; s.floor = rm.floor; enterRoom(s);
@@ -359,7 +363,7 @@ describe('pit stops', () => {
     leaveRest(s);
     expect(s.phase).toBe('map');
   });
-  it('the last pit in R11 restores everything', () => {
+  it('the last repair bay on B1 restores everything', () => {
     const s = newRun(5); takeStarter(s, 'flipPaddle');
     enter(s, 'rest', 10);
     s.hero.hp = 3; s.hero.energy = 0;
@@ -383,7 +387,7 @@ describe('level up', () => {
 });
 
 describe('full run', () => {
-  it('gets through all 12 rounds and wins', () => {
+  it('climbs all 12 floors and gets out', () => {
     const r = autoClimb(7919, 'malletArm');
     expect(r.s.phase).toBe('victory');
     expect(r.s.floor).toBe(TOWER.floors - 1);
@@ -439,7 +443,7 @@ describe('Ohm, the narrator', () => {
 });
 
 describe('save', () => {
-  it('round-trips a run at a salvage pile', () => {
+  it('round-trips a run in a storage room', () => {
     const s = newRun(seedWith('treasure')); takeStarter(s, 'nibblerDisc'); enter(s, 'treasure');
     expect(parse(serialize(s))).toEqual(s);
   });

@@ -41,10 +41,10 @@ export const PARTS = {
 } satisfies Record<string, Part>;
 export type PartId = keyof typeof PARTS;
 
-/** The three light weapons in the scrap heap you wake up on; you take one. */
+/** The three light weapons on the workbench you wake up on; you take one. */
 export const STARTERS = ['malletArm', 'nibblerDisc', 'flipPaddle'] as const satisfies PartId[];
 export type StarterId = (typeof STARTERS)[number];
 /** Always available, whatever is fitted. */
 export const BUILT_IN: PartId = 'tinFist';
-/** Parts that can show up as battle rewards, in salvage or in the parts shop. */
+/** Parts that can show up as battle rewards, in storage rooms or in the parts shop. */
 export const PART_POOL: PartId[] = ['spikeRam', 'sledgeArm', 'drumSpinner', 'airLauncher', 'repairArm', 'overclockChip', 'armorSkirts', 'scrapMagnet', 'flywheel', 'bulwarkWedge'];
