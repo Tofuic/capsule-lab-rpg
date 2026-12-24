@@ -14,6 +14,18 @@ Generated from `scripts/flowchart.mjs` (`npm run flowchart`). Update them whenev
 <img src="docs/flowchart-battle.svg" alt="One battle turn" width="480">
 </p>
 
+## Controls
+Everything you choose is on the game screen; nothing is repeated below it. Tap areas and tiles are in `src/logic/deck.ts`.
+
+| Touch | Skill in battle | Shop shelf | Find (after a win, or in Storage) | Map room |
+|---|---|---|---|---|
+| Tap | Use it | Buy it | Take it | Go there |
+| Hold 0.35 s | Show details | Show details | Show details | - |
+
+Parts in shops and finds carry a tag with their body slot and what is in it. If the slot is full, tapping opens a card that compares the old and new part, with Swap or Keep; an empty slot is fitted at once.
+
+Lifting after a hold, or sliding off, does nothing. There are no buttons below the game screen: Leave, Repair, Continue and so on are tiles at its bottom edge. A line at the top always shows HP, battery and scrap. Give up is in the menu, top right.
+
 ## You are the robot
 ```
             back  (support module)
@@ -101,7 +113,7 @@ Everything is synthesized in the browser with Web Audio from the tables in `src/
 
 Hammers clang, spinners grind, flippers hiss and thud; heavy moves (power 14+) add a boom. The foe's reply sounds 0.45 s after your action. `takeTurn` returns a list of turn events, and `src/logic/audio.ts` (pure, tested) turns events and state changes into sounds. `src/ui/audio.ts` plays them.
 
-The speaker button sets music and sounds separately (Off / Low / Mid / High), saved under its own versioned localStorage key. Audio starts on the first tap, as iOS requires. Where Safari supports `navigator.audioSession`, the game asks for the `ambient` type, which is meant to respect the silent switch and mix with your own music.
+The menu button (top right) sets music and sounds separately (Off / Low / Mid / High), saved under its own versioned localStorage key. Audio starts on the first tap, as iOS requires. Where Safari supports `navigator.audioSession`, the game asks for the `ambient` type, which is meant to respect the silent switch and mix with your own music.
 
 ## Dev
 ```

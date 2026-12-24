@@ -38,7 +38,7 @@ export const FLOWS = {
       ['gray', 'Lab map, climbing up', 'Seeded: 3 columns, B9 to B2'],
       ['amber', 'Pick a linked room', '1-3 choices per floor'],
       ['teal', 'Battle, Storage, Shop, Repair', 'Win = level up + part or scrap', ['coral', 'Lights out', '0 HP, run ends']],
-      ['amber', 'Fit the part you found', '4 slots; a full slot swaps', null, { to: 3, label: 'until B2' }],
+      ['amber', 'Fit the part you found', 'Full slot: compare, Swap or Keep', null, { to: 3, label: 'until B2' }],
       ['teal', 'B1 · Last repair bay', 'All routes merge, full repair'],
       ['teal', 'G · Exit gate', 'Grand Compactor boss', ['coral', 'Lights out', '0 HP, run ends']],
       ['gray', 'Out at ground level', 'You escaped, see your build'],
@@ -50,7 +50,7 @@ export const FLOWS = {
     loop: 'Next turn until one side hits 0 HP',
     nodes: [
       ['gray', 'Foe shows its next move', 'Bubble, plus a hint from Ohm'],
-      ['amber', 'Pick an action', 'Part (battery), Toolbox, or Guard'],
+      ['amber', 'Pick an action', 'Tap a tile: skill, Guard, Toolbox'],
       ['teal', 'Your action resolves', 'Damage, repair or buff', ['coral', 'Foe at 0 HP', 'Win: scrap, reward', 'win']],
       ['teal', 'Boss overdrive check', 'Below 50% HP: ATK up'],
       ['teal', 'Foe does its move', 'Guard halves the hit', ['coral', 'You at 0 HP', 'Lights out, run ends']],

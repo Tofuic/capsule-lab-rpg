@@ -224,13 +224,3 @@ export function takeTurn(b: BattleState, p: Hero, a: Action, rand: Rand): TurnEv
   b.intent = nextIntent(b, rand);
   return ev;
 }
-
-export const partLabel = (id: PartId) => {
-  const s = PARTS[id];
-  return s.energy ? `${s.name} ${s.energy}⚡` : s.name;
-};
-
-/** Short text for the foe's next move, e.g. "Nail Volley (big)". */
-export function intentLabel(b: BattleState): string {
-  return ENEMY_MOVES[b.intent].intent;
-}
