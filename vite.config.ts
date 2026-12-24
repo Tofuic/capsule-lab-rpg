@@ -10,7 +10,7 @@ export default defineConfig(({ command }) => ({
       manifest: {
         name: 'Awakened Iron',
         short_name: 'Awakened Iron',
-        description: 'Wake up as a tin robot, bolt on what you find, and fight through twelve rounds.',
+        description: 'Wake up as a tin robot deep in an underground lab, bolt on what you find, and climb out.',
         theme_color: '#1d2433',
         background_color: '#1d2433',
         display: 'standalone',

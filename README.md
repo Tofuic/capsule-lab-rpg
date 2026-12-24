@@ -1,6 +1,6 @@
 # Awakened Iron
 
-A small roguelike for phones (iPhone Safari first). You used to be human. You wake up on a scrap heap in a robot world, in a body made of tin, with a voice called Ohm in your head. Bolt on the parts you find, fight through twelve rounds, and see what is behind the Grand Gate.
+A small roguelike for phones (iPhone Safari first). You used to be human. You wake up on the lowest floor of a deep underground laboratory, in a body made of tin, with a voice called Ohm in your head. Bolt on the parts you find, fight what the lab sends after you, and climb eleven floors to get out at ground level.
 
 **Play:** https://tofuic.github.io/capsule-lab-rpg/
 (On iPhone: Share → Add to Home Screen for fullscreen.)
@@ -27,7 +27,7 @@ Each part fits one slot. Fitting a part into a full slot throws the old one out.
 | Slot | Part | Battery | Effect |
 |---|---|---|---|
 | built in | Tin Fist | 0 | Power 8 |
-| Right arm | Mallet Arm / Nibbler Disc / Flip Paddle (pick one in R1) | 3 | Power 12, hammer / spinner / flipper |
+| Right arm | Mallet Arm / Nibbler Disc / Flip Paddle (pick one on B11) | 3 | Power 12, hammer / spinner / flipper |
 | Right arm | Scrap Magnet | 4 | Hammer, power 10, repairs half the damage dealt |
 | Right arm | Flywheel | 4 | Spinner, power 10, ATK +1 stage |
 | Left arm | Sledge Arm / Drum Spinner / Air Launcher | 7 | Power 20, hammer / spinner / flipper |
@@ -41,22 +41,22 @@ Upgrades (Torque Motor +3 ATK, Titanium Plate +3 DEF) last the whole run, take n
 
 **Ohm** only narrates: story, hints and jokes. Lines are in `src/data/narrator.ts`; which line fits the moment is decided by a pure function in `src/logic/narrator.ts` that never touches the run's random stream.
 
-## The bracket (12 rounds, branching)
+## The lab (12 floors, branching, bottom to top)
 ```
-R12  ★ Grand final (Grand Compactor)
-R11  ✚ Last pit stop, full repair (all routes merge)
-R3-R10  branching map: 3 columns, 2-3 stops per round, each links to 1-2 stops in the next
-R2   ⚔ Battle (Rivet Mite, Saw Drone or Ramp Rat)
-R1   ◎ Wake up, take your first part
+G      ★ Exit gate at ground level (Grand Compactor)
+B1     ✚ Last repair bay, full repair (all routes merge)
+B9-B2  branching map: 3 columns, 2-3 rooms per floor, each links to 1-2 rooms on the floor above
+B10    ⚔ Battle (Rivet Mite, Saw Drone or Ramp Rat)
+B11    ◎ Wake up, take your first part
 ```
-| Stop | Odds | What happens |
+| Room | Odds | What happens |
 |---|---|---|
-| ⚔ Battle | 50 | Foe (R2-R6 tier 1, R7-R10 tier 2). Win scrap, level up, then a part or bonus scrap |
-| ▣ Salvage | 20 | Take one: a part, an upgrade, or 40 scrap |
+| ⚔ Battle | 50 | Foe (B10-B6 tier 1, B5-B2 tier 2). Win scrap, level up, then a part or bonus scrap |
+| ▣ Storage | 20 | Take one: a part, an upgrade, or 40 scrap |
 | ¤ Parts shop | 15 | Repair Kit, Battery Pack, one upgrade, one part |
-| ✚ Pit stop | 15 | +50% HP, full battery |
+| ✚ Repair bay | 15 | +50% HP, full battery |
 
-Map rules (enforced by the generator, tested over 1,000 seeds): no shop/pit in R3, no pit in R10, no salvage/shop/pit twice in a row on a route, every round has a battle, every route has at least 4 battles and 1 shop, links never cross. The map uses its own seeded RNG stream (`src/logic/map.ts`); all odds and rules are in `src/data/tower.ts`. (Code still says floor/room for round/stop.)
+Map rules (enforced by the generator, tested over 1,000 seeds): no shop/repair bay on B9, no repair bay on B2, no storage/shop/repair bay twice in a row on a route, every floor has a battle, every route has at least 4 battles and 1 shop, links never cross. The map uses its own seeded RNG stream (`src/logic/map.ts`); all odds and rules are in `src/data/tower.ts`. Code counts floors 0-11 from the bottom; `floorLabel` turns them into B11 to G.
 
 Level up after every battle win: +4 max HP, +1 max battery, +1 ATK, +1 DEF. Start: 41 HP, 14 battery, 11 ATK, 11 DEF. Runs save automatically; **Give up** starts over.
 
@@ -82,7 +82,7 @@ Turn-based, one action per turn. The foe's **next move is shown in advance** (bu
 | Loader Crab | Flipper | 46/11/12 | Nudge 50% / Pressurize 20% / Air Toss 30% |
 | Grand Compactor | none | 170/16/13 | Stomp, Stomp, Charge Up, Full Crush; ATK +1 below 50% HP |
 
-All numbers live in `src/data/` and `src/logic/battle.ts` (constants). `tests/sim.ts` is a scripted auto-player; the balance test plays 200 seeded runs per starting weapon and checks that a sensible route wins at least half the time (currently 68-71% over 400 seeds) and a fight-only route that skips shops and pits rarely does.
+All numbers live in `src/data/` and `src/logic/battle.ts` (constants). `tests/sim.ts` is a scripted auto-player; the balance test plays 200 seeded runs per starting weapon and checks that a sensible route wins at least half the time (currently 68-71% over 400 seeds) and a fight-only route that skips shops and repair bays rarely does.
 
 ## 2.5D art
 All robots are original low-poly models (`art/models.mjs`) rendered offline to cel-shaded sprite sheets by a small dependency-free toon renderer (`art/toon.mjs`): 3 light bands, cool shadows, rim light, ink outlines, 3x supersampling, fixed 3/4 camera. The hero is one body sheet plus one layer sheet per part; layers are rendered with the body as a cut-out mask, so the game just stacks them. Layout and camera are in `src/data/sprites.ts`. After editing a model run `npm run sprites` (or `npm run sprites -- heroBody malletArm` for some of them) and commit the PNGs. A change to the hero's body means re-rendering its layers too. Asset sources and licenses: [CREDITS.md](CREDITS.md).
@@ -93,10 +93,10 @@ Everything is synthesized in the browser with Web Audio from the tables in `src/
 | Screen | Track |
 |---|---|
 | Wake up | `wake`, 84 bpm, music box |
-| Map, salvage, reward | `road`, 116 bpm |
+| Map, storage, reward | `road`, 116 bpm |
 | Battle | `battle`, 150 bpm, metal clanks in the beat |
-| Grand final | `boss`, 156 bpm, 12% faster in overdrive |
-| Parts shop / pit stop | `shop`, 108 bpm swing / `rest`, 80 bpm waltz |
+| Exit gate | `boss`, 156 bpm, 12% faster in overdrive |
+| Parts shop / repair bay | `shop`, 108 bpm swing / `rest`, 80 bpm waltz |
 | Victory / shutdown | `victory` / `defeat`, play once |
 
 Hammers clang, spinners grind, flippers hiss and thud; heavy moves (power 14+) add a boom. The foe's reply sounds 0.45 s after your action. `takeTurn` returns a list of turn events, and `src/logic/audio.ts` (pure, tested) turns events and state changes into sounds. `src/ui/audio.ts` plays them.
@@ -115,7 +115,7 @@ Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.
 ## Layout
 | Path | What |
 |---|---|
-| `src/data/` | Tables: hero and slots, parts, items, enemies, narrator lines, bracket rounds, music and sounds |
+| `src/data/` | Tables: hero and slots, parts, items, enemies, narrator lines, lab floors, music and sounds |
 | `src/logic/` | Pure, deterministic run, battle, map, narrator and sound-cue logic, versioned save (v5) |
 | `src/ui/draw.ts` | Canvas 2D rendering |
 | `src/ui/audio.ts` | Web Audio synth and note scheduler |

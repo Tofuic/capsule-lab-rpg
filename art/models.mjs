@@ -220,7 +220,7 @@ const HERO = {
 
 export const MODELS = {
   ...HERO,
-  /** Bonk, who runs the pit stops: a sturdy toolbox on four wheels with a mallet arm. */
+  /** Bonk, who runs the repair bays: a sturdy toolbox on four wheels with a mallet arm. */
   bonkbox(t, { off = false } = {}) {
     const bob = off ? 0 : Math.sin(t * TAU) * 0.012, y = 0.38 + bob;
     const body = '#4fae62', trim = '#2f7a44';
@@ -244,7 +244,7 @@ export const MODELS = {
     ];
   },
 
-  /** Whizzle, who sorts the salvage: a round two-wheeler with a big toothed disc on a front fork. */
+  /** Whizzle, who sorts the storage rooms: a round two-wheeler with a big toothed disc on a front fork. */
   whizzle(t, { off = false } = {}) {
     const hum = off ? 0 : Math.sin(t * TAU) * 0.015, y = 0.36 + hum;
     const body = '#f08a3c', trim = '#c4602a';

@@ -2,7 +2,7 @@ import { HERO_BASE, SLOT_LABEL } from '../data/hero';
 import { ENEMIES, type EnemyId } from '../data/enemies';
 import { ITEMS, type Item, type ItemId } from '../data/items';
 import { PARTS, PART_POOL, STARTERS, type PartId, type StarterId } from '../data/parts';
-import { BATTLE_REWARD, BOSS, ENEMY_TIERS, LEVEL_UP, REST, ROOM_LABEL, SHOP, TOWER, TREASURE } from '../data/tower';
+import { BATTLE_REWARD, BOSS, ENEMY_TIERS, LEVEL_UP, REST, ROOM_LABEL, SHOP, TOWER, TREASURE, floorLabel } from '../data/tower';
 import { canAct, startBattle, takeTurn, type Action, type BattleState, type Hero, type TurnEvent } from './battle';
 import { generateMap, type Room } from './map';
 import { nextRandom } from './rng';
@@ -16,7 +16,7 @@ export type { Hero };
 
 export interface ShopSlot { kind: 'item' | 'part'; id: string; price: number; sold: boolean }
 export interface Reward { scrap: number; offers: PartId[]; skipScrap: number }
-/** Salvage pile contents: take exactly one. part is null when nothing new is left. */
+/** Storage room contents: take exactly one. part is null when nothing new is left. */
 export interface Loot { part: PartId | null; gear: ItemId; scrap: number }
 export type LootPick = keyof Loot;
 
@@ -53,7 +53,7 @@ export function newRun(seed: number): RunState {
       slots: { right: null, left: null, back: null, frame: null } },
     scrap: 0, bag: {}, gear: [],
     battle: null, reward: null, loot: null, shop: null, rested: false,
-    msg: 'You wake up on a scrap heap, in a body made of tin. Three old parts lie within reach.',
+    msg: 'You wake up on a workbench deep underground, in a body made of tin. Three spare arms lie within reach.',
   };
 }
 
@@ -89,15 +89,15 @@ export function canInstall(s: RunState, id: PartId): boolean {
   return !!slot && s.hero.slots[slot] !== id;
 }
 
-// ---------- round 1: wake up ----------
+// ---------- bottom floor: wake up ----------
 export function takeStarter(s: RunState, id: StarterId): void {
   if (s.phase !== 'pick' || !STARTERS.includes(id)) return;
   s.msg = `${fitPart(s, id)} It clicks in as if it was always yours.`;
   s.phase = 'map';
 }
 
-// ---------- moving through the bracket ----------
-/** Leave a cleared room and move on to one of the linked rooms in the next round. */
+// ---------- climbing ----------
+/** Leave a cleared room and climb to one of the linked rooms on the floor above. */
 export function goTo(s: RunState, id: number): void {
   if (s.phase !== 'map' || !currentRoom(s).next.includes(id)) return;
   s.room = id;
@@ -137,7 +137,7 @@ export function enterRoom(s: RunState): void {
     }
     case 'rest':
       s.phase = 'rest';
-      s.msg = finalPit(s) ? 'The last pit before the grand final. Full repair, full charge.' : 'A pit bay with a welder, a charger and a friendly mechanic.';
+      s.msg = finalPit(s) ? 'The last repair bay before the surface. Full repair, full charge.' : 'A repair bay with a welder, a charger and a friendly mechanic.';
       break;
     case 'treasure': {
       s.phase = 'treasure';
@@ -191,7 +191,7 @@ export function endBattle(s: RunState): void {
   const b = s.battle;
   if (!b?.over) return;
   s.battle = null;
-  if (b.over === 'lose') { s.phase = 'defeat'; s.msg = `Your light goes out in round ${s.floor + 1}.`; return; }
+  if (b.over === 'lose') { s.phase = 'defeat'; s.msg = s.floor === TOWER.floors - 1 ? 'Your light goes out at the exit, one door from daylight.' : `Your light goes out on ${floorLabel(s.floor)}.`; return; }
   const rm = currentRoom(s);
   const scrap = ENEMIES[b.enemy].scrap;
   s.scrap += scrap;
@@ -201,7 +201,7 @@ export function endBattle(s: RunState): void {
     s.reward = { scrap, offers: rollOffers(s, BATTLE_REWARD.partOffers), skipScrap: BATTLE_REWARD.skipScrap };
     s.msg = `+${scrap} scrap, and you are now Lv ${s.level}.`;
   } else {
-    finishRoom(s, `${ENEMIES[b.enemy].name} is down. You are the champion, and the Grand Gate opens!`);
+    finishRoom(s, `${ENEMIES[b.enemy].name} is down. The exit gate rolls open, and you step out into daylight!`);
   }
 }
 
@@ -293,7 +293,7 @@ export function leaveShop(s: RunState): void {
 }
 
 // ---------- rest ----------
-/** The fixed pit just before the boss repairs fully; map pits repair part. */
+/** The fixed repair bay just before the boss repairs fully; the others repair part. */
 export const finalPit = (s: RunState) => s.floor in TOWER.fixed;
 
 export function rest(s: RunState): void {
@@ -308,11 +308,11 @@ export function rest(s: RunState): void {
 }
 
 export function leaveRest(s: RunState): void {
-  if (s.phase === 'rest') finishRoom(s, s.rested ? 'Repairs done. Onward!' : 'You skip the pit and roll on.');
+  if (s.phase === 'rest') finishRoom(s, s.rested ? 'Repairs done. Upward!' : 'You skip the repairs and head for the stairs.');
 }
 
 export function roomTitle(rm: Room): string {
-  return `R${rm.floor + 1} · ${ROOM_LABEL[rm.kind]}`;
+  return `${floorLabel(rm.floor)} · ${ROOM_LABEL[rm.kind]}`;
 }
 
 /** One fixed-timestep update (1/60 s). Only drives animation timing. */

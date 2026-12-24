@@ -116,7 +116,7 @@ describe('sounds outside battle', () => {
     s.reward!.offers = ['scrapMagnet']; // right arm is full, so this is a swap
     expect(after(s, () => takePart(s, 'scrapMagnet'))).toEqual(['fit']);
   });
-  it('shop clunks, pit stop welds, plain taps change nothing', () => {
+  it('shop clunks, repair bay welds, plain taps change nothing', () => {
     const s = inRoom('shop');
     expect(after(s, () => {})).toEqual([]);
     s.scrap = 200;
